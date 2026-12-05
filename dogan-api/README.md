@@ -21,7 +21,7 @@ Local API host port defaults to `8080` (override with `--internal-port`). MediaM
 
 Compat: `build-docker-image.ps1` and `run-on-docker.ps1` still work; prefer the scripts above.
 
-Default web login: username `admin`, password `admin`, email `admin@local.local` (see `internal/auth/credentials.go`).
+Default web login: username `admin`, password `admin@dogan.local`, email `admin@dogan.local` (see `internal/auth/credentials.go`).
 
 Generate an embedded API token for Android client apps:
 

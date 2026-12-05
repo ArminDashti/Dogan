@@ -257,9 +257,9 @@ else
   record internal POST /auth "$LAST_STATUS" "$LAST_MS" 200 FAIL "device api_key auth failed; body=$(preview "$LAST_BODY")"
 fi
 
-# Admin username/password (compiled defaults admin/admin)
+# Admin username/password (compiled defaults admin/admin@dogan.local)
 call POST "$INTERNAL/auth" -H 'Content-Type: application/json' \
-  --data '{"username":"admin","password":"admin"}'
+  --data '{"username":"admin","password":"admin@dogan.local"}'
 if status_ok "$LAST_STATUS" 200 && json_has "$LAST_BODY" token; then
   ADMIN_JWT=$(json_get "$LAST_BODY" token)
   CRED_ADMIN="yes"
@@ -270,18 +270,18 @@ fi
 
 # Web login email/password
 call POST "$INTERNAL/auth/login" -H 'Content-Type: application/json' \
-  --data '{"email":"admin@local.local","password":"admin"}'
+  --data '{"email":"admin@dogan.local","password":"admin@dogan.local"}'
 if status_ok "$LAST_STATUS" 200 && json_has "$LAST_BODY" token && json_has "$LAST_BODY" user.email; then
   WEB_JWT=$(json_get "$LAST_BODY" token)
   CRED_WEB="yes"
-  record internal POST /auth/login "$LAST_STATUS" "$LAST_MS" 200 OK "web email/password (compiled admin@local.local) worked; user issued"
+  record internal POST /auth/login "$LAST_STATUS" "$LAST_MS" 200 OK "web email/password (compiled admin@dogan.local) worked; user issued"
 else
   record internal POST /auth/login "$LAST_STATUS" "$LAST_MS" 200 FAIL "web login failed; body=$(preview "$LAST_BODY")"
 fi
 
 # Public auth smoke
 call POST "$PUBLIC/auth/login" -H 'Content-Type: application/json' \
-  --data '{"email":"admin@local.local","password":"admin"}'
+  --data '{"email":"admin@dogan.local","password":"admin@dogan.local"}'
 if status_ok "$LAST_STATUS" 200 && json_has "$LAST_BODY" token; then
   # prefer public jwt only if internal failed
   if [[ -z "$WEB_JWT" ]]; then WEB_JWT=$(json_get "$LAST_BODY" token); CRED_WEB="yes"; fi
@@ -865,7 +865,7 @@ PY
 {
   echo "device api_key (DOGAN_DEVICE_API_KEY from container env): $CRED_DEVICE"
   echo "admin username/password (compiled defaults): $CRED_ADMIN"
-  echo "web email/password (compiled admin@local.local): $CRED_WEB"
+  echo "web email/password (compiled admin@dogan.local): $CRED_WEB"
   echo "OPENCODE_GO_API_KEY set: $OPENCODE_KEY_SET"
   echo "OPENCODE_GO_BASE_URL: $OPENCODE_BASE"
   echo "OPENCODE_GO_MODEL: $OPENCODE_MODEL"

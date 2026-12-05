@@ -10,8 +10,8 @@ For every **api** / **webui** app that has login (seed, migrate, bootstrap, demo
 | Field | Value |
 |-------|-------|
 | Username | `admin` |
-| Password | `admin` |
-| Email (web login) | `admin@local.local` |
+| Password | `admin@dogan.local` |
+| Email (web login) | `admin@dogan.local` |
 
 ## Requirements
 

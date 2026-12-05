@@ -2,11 +2,11 @@ package auth
 
 const (
 	AdminUsername    = "admin"
-	AdminEmail       = "admin@local.local"
+	AdminEmail       = "admin@dogan.local"
 	AdminDisplayName = "Admin"
 
-	// bcrypt hash of AdminUsername password "admin"
-	AdminPasswordHash = "$2a$10$NhHYPKBR2Vh5m75s5r59LeT9ivpDVRSxliUQAnGrumihuzhC8pQG2"
+	// bcrypt hash of the default admin password "admin@dogan.local"
+	AdminPasswordHash = "$2a$10$2/hjaoXyT9nbA/1d2XzBj.OVGsRtN/OVMEyqUo670vpwhpTb7Qp/K"
 
 	DeviceUsername = "dogan"
 	// bcrypt hash of DeviceUsername password; plaintext lives only in the Android APK constant.

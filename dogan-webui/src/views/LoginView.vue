@@ -63,7 +63,7 @@ async function handleSubmit(): Promise<void> {
             autocomplete="username"
             required
             class="yoda-input"
-            placeholder="admin@local.local"
+            placeholder="admin@dogan.local"
           />
         </label>
 

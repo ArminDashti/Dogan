@@ -33,7 +33,7 @@ docker compose up -d --build
 npm run dev
 ```
 
-Open the URL shown in the terminal (default `http://localhost:5173`). For the Docker WebUI image use `http://localhost:8083` (login `admin@local.local` / `admin`). Devices appear when a real Android phone reports in; do not seed fake devices for the admin panel.
+Open the URL shown in the terminal (default `http://localhost:5173`). For the Docker WebUI image use `http://localhost:8083` (login `admin@dogan.local` / `admin@dogan.local`). Devices appear when a real Android phone reports in; do not seed fake devices for the admin panel.
 
 ## Production build
 

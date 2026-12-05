@@ -68,7 +68,6 @@ func (handler *TelemetryHandler) SubmitTelemetry(context *gin.Context) {
 		longitude = &lon
 	}
 
-	jolt := payload.Jolt
 	record := models.DeviceMetricsRecord{
 		DeviceID:         payload.DeviceID,
 		BatteryLevel:     &batteryLevel,
