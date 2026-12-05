@@ -29,6 +29,10 @@ func (s *stubMetricsStore) ListMetricsHistory(deviceID string, from, to time.Tim
 	return nil, nil
 }
 
+func (s *stubMetricsStore) ListMetricsBuckets(deviceID string, from, to time.Time, bucketSeconds int) ([]models.DeviceMetricsRecord, error) {
+	return nil, nil
+}
+
 func TestSubmitTelemetryPersistsJolt(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	store := &stubMetricsStore{}

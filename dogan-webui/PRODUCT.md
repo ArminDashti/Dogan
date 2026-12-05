@@ -26,7 +26,7 @@ Dogan Control Center is the operator web app for monitoring remote field devices
 ## Constraints
 
 - Preserve routes, auth flow, WHEP/HLS stream controls, and API field mappings
-- Self-hosted; default local account is `admin` / `admin` (`admin@local.local`)
+- Self-hosted; default local account is `admin` / `admin@dogan.local` (`admin@dogan.local`)
 - No new UI framework dependency
 
 ## Brand truth
