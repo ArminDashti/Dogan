@@ -1,15 +1,13 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { onMounted, onUnmounted, ref, watch } from 'vue'
 import AppLayout from '@/components/AppLayout.vue'
-import CameraPanel from '@/components/CameraPanel.vue'
 import ErrorAlert from '@/components/ErrorAlert.vue'
 import { deleteDevice } from '@/services/api/devices'
 import { fetchLatestDeviceImage, revokeGalleryObjectUrls } from '@/services/api/gallery'
 import { formatTehranDateTime } from '@/utils/tehranTime'
-import { fetchWebRtcConnections } from '@/services/api/logs'
 import { getErrorMessage } from '@/services/api/errors'
 import { useSelectedDevice } from '@/composables/useSelectedDevice'
-import type { Device, GalleryImage, WebRtcConnection } from '@/types/api'
+import type { Device, GalleryImage } from '@/types/api'
 
 const POLL_MS = 5000
 const EMPTY_MESSAGE =
@@ -28,14 +26,9 @@ const {
 const errorMessage = ref<string | null>(null)
 const unpairingId = ref('')
 const lastImage = ref<GalleryImage | null>(null)
-const connections = ref<WebRtcConnection[]>([])
 
 let pollTimer: ReturnType<typeof setInterval> | null = null
 let imageRequest = 0
-
-const deviceLogs = computed(() =>
-  connections.value.filter((entry) => entry.deviceId === selectedDeviceId.value),
-)
 
 function formatBattery(percent: number | undefined, temperature: number | undefined): string {
   const hasPercent = percent !== undefined && !Number.isNaN(percent)
@@ -70,10 +63,6 @@ function formatLastUpdate(value: string | undefined): string {
   return formatTehranDateTime(value)
 }
 
-function formatLogTime(value: string | undefined): string {
-  return formatTehranDateTime(value)
-}
-
 function dash(value: string | undefined): string {
   return value?.trim() ? value : '—'
 }
@@ -89,7 +78,6 @@ function startPolling(): void {
   stopPolling()
   pollTimer = setInterval(() => {
     void refreshDevices()
-    void loadLogs()
     if (selectedDeviceId.value) {
       void loadLastImage(selectedDeviceId.value)
     }
@@ -126,14 +114,6 @@ async function loadLastImage(deviceId: string): Promise<void> {
   }
 }
 
-async function loadLogs(): Promise<void> {
-  try {
-    connections.value = await fetchWebRtcConnections(40)
-  } catch {
-    connections.value = []
-  }
-}
-
 async function unpair(device: Device): Promise<void> {
   if (unpairingId.value) {
     return
@@ -160,12 +140,10 @@ function selectDevice(device: Device): void {
 
 watch(selectedDeviceId, (id) => {
   void loadLastImage(id)
-  void loadLogs()
 })
 
 onMounted(async () => {
   await loadSelectedDevice()
-  void loadLogs()
   startPolling()
 })
 
@@ -238,18 +216,6 @@ onUnmounted(() => {
 
         <div class="device-stage">
           <div class="device-squares">
-            <section class="device-square yoda-card" aria-label="Stream">
-              <h2 class="device-square__title">Stream</h2>
-              <div class="device-square__body">
-                <CameraPanel
-                  v-if="selectedDevice"
-                  fill
-                  :device-id="selectedDevice.id"
-                  :device-name="selectedDevice.name"
-                />
-              </div>
-            </section>
-
             <section class="device-square yoda-card" aria-label="Last image">
               <h2 class="device-square__title">Last image</h2>
               <div class="device-square__body device-square__body--center">
@@ -264,19 +230,6 @@ onUnmounted(() => {
                   </p>
                 </template>
                 <p v-else class="device-square__empty">No image yet</p>
-              </div>
-            </section>
-
-            <section class="device-square yoda-card" aria-label="Logs">
-              <h2 class="device-square__title">Logs</h2>
-              <div class="device-square__body">
-                <ul v-if="deviceLogs.length > 0" class="device-logs">
-                  <li v-for="entry in deviceLogs" :key="entry.id">
-                    <span class="device-table__mono">{{ formatLogTime(entry.connectedAt) }}</span>
-                    {{ entry.status }} · {{ entry.role }}
-                  </li>
-                </ul>
-                <p v-else class="device-square__empty">No logs yet</p>
               </div>
             </section>
           </div>
@@ -378,9 +331,9 @@ onUnmounted(() => {
 
 .device-squares {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.75rem;
-  width: min(100cqw, calc(300cqh + 1.5rem));
+  width: min(100cqw, 100cqh);
   margin-inline: auto;
 }
 
@@ -433,17 +386,5 @@ onUnmounted(() => {
   color: var(--muted);
   font-size: 0.8125rem;
   text-align: center;
-}
-
-.device-logs {
-  margin: 0;
-  padding: 0.45rem 0.7rem;
-  list-style: none;
-  font-size: 0.75rem;
-}
-
-.device-logs li {
-  padding: 0.2rem 0;
-  border-bottom: 1px solid var(--border);
 }
 </style>

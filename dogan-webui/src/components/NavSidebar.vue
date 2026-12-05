@@ -12,7 +12,6 @@ const { collapsed, toggleCollapsed } = useSidebarCollapsed()
 
 const navigation = [
   { label: 'Device', to: '/device', icon: 'device' as const },
-  { label: 'Stream', to: '/stream', icon: 'stream' as const },
   { label: 'Gallery', to: '/gallery', icon: 'gallery' as const },
   { label: 'Logs', to: '/logs', icon: 'logs' as const },
   { label: 'Metrics', to: '/metrics', icon: 'metrics' as const },
@@ -90,9 +89,6 @@ async function handleLogout(): Promise<void> {
               <rect x="7" y="2.5" width="10" height="19" rx="2" stroke="currentColor" stroke-width="1.75" />
               <path d="M10 5.5h4" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" />
               <circle cx="12" cy="18.5" r="1" fill="currentColor" />
-            </template>
-            <template v-else-if="item.icon === 'stream'">
-              <path d="M5 5l12 7-12 7V5Z" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" />
             </template>
             <template v-else-if="item.icon === 'gallery'">
               <rect x="3" y="5" width="18" height="14" rx="2" stroke="currentColor" stroke-width="1.75" />

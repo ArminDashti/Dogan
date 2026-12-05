@@ -81,26 +81,6 @@ export interface CaptureResponse {
   capturedAt: string
 }
 
-export interface IceServerConfig {
-  urls: string[]
-  username?: string
-  credential?: string
-}
-
-export interface StreamResponse {
-  deviceId: string
-  token: string
-  url: string
-  whepUrl: string
-  hlsUrl?: string
-  path: string
-  room: string
-  identity: string
-  expiresAt: string
-  urlWarnings?: string[]
-  iceServers?: IceServerConfig[]
-}
-
 export interface ChartPoint {
   hour: number
   value: number
@@ -141,22 +121,6 @@ export interface ApiErrorBody {
 export interface HealthStatus {
   status: string
   timestamp: string
-  streamingConfigured: boolean
-  streamingWebRtcUrl?: string
-  streamingHlsUrl?: string
-  streamingWarnings?: string[]
-  turnDomain?: string
-}
-
-export interface WebRtcConnection {
-  id: number
-  deviceId: string
-  room: string
-  identity: string
-  role: string
-  connectedAt: string
-  disconnectedAt?: string
-  status: string
 }
 
 export interface LoginLogEntry {

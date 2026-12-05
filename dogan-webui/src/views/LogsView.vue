@@ -2,12 +2,11 @@
 import { onMounted, ref } from 'vue'
 import AppLayout from '@/components/AppLayout.vue'
 import ErrorAlert from '@/components/ErrorAlert.vue'
-import { fetchLoginLogs, fetchWebRtcConnections } from '@/services/api/logs'
+import { fetchLoginLogs } from '@/services/api/logs'
 import { getErrorMessage } from '@/services/api/errors'
-import type { LoginLogEntry, WebRtcConnection } from '@/types/api'
+import type { LoginLogEntry } from '@/types/api'
 
 const loginLogs = ref<LoginLogEntry[]>([])
-const connections = ref<WebRtcConnection[]>([])
 const loading = ref(true)
 const errorMessage = ref<string | null>(null)
 
@@ -32,9 +31,7 @@ async function loadLogs(): Promise<void> {
   errorMessage.value = null
 
   try {
-    const [signIns, sessions] = await Promise.all([fetchLoginLogs(80), fetchWebRtcConnections(80)])
-    loginLogs.value = signIns
-    connections.value = sessions
+    loginLogs.value = await fetchLoginLogs(80)
   } catch (error) {
     errorMessage.value = getErrorMessage(error, 'Unable to load logs.')
   } finally {
@@ -48,7 +45,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <AppLayout title="Logs" subtitle="Sign-in audit and MediaMTX WebRTC session history.">
+  <AppLayout title="Logs" subtitle="Sign-in audit recorded by the API.">
     <div class="space-y-6">
       <ErrorAlert v-if="errorMessage" title="Logs unavailable" :message="errorMessage" />
 
@@ -93,45 +90,6 @@ onMounted(() => {
                   </td>
                   <td class="hidden max-w-md truncate text-xs text-[var(--muted)] lg:table-cell">
                     {{ shortenUserAgent(entry.browserInfo) }}
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </section>
-
-        <section class="yoda-card overflow-hidden">
-          <div class="border-b border-[var(--border)] px-5 py-4">
-            <h2 class="text-base font-semibold tracking-tight text-[var(--text)]">Stream sessions</h2>
-            <p class="text-sm text-[var(--muted)]">Recent MediaMTX WebRTC connections from devices and the web UI.</p>
-          </div>
-
-          <div
-            v-if="connections.length === 0"
-            class="px-5 py-10 text-center text-sm text-[var(--muted)]"
-          >
-            No WebRTC sessions recorded yet.
-          </div>
-
-          <div v-else class="overflow-x-auto">
-            <table class="logs-table w-full text-sm">
-              <thead>
-                <tr>
-                  <th>When</th>
-                  <th>Device</th>
-                  <th>Role</th>
-                  <th>Status</th>
-                  <th class="hidden md:table-cell">Room / identity</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="connection in connections" :key="connection.id">
-                  <td class="font-mono text-xs">{{ formatTimestamp(connection.connectedAt) }}</td>
-                  <td class="font-mono text-xs">{{ connection.deviceId }}</td>
-                  <td>{{ connection.role }}</td>
-                  <td><span class="status-pill">{{ connection.status }}</span></td>
-                  <td class="hidden font-mono text-xs text-[var(--muted)] md:table-cell">
-                    {{ connection.room }} · {{ connection.identity }}
                   </td>
                 </tr>
               </tbody>

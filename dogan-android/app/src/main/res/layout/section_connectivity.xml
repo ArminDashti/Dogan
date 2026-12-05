@@ -55,16 +55,6 @@
             android:textColor="@color/dogan_on_surface" />
 
         <TextView
-            android:id="@+id/streamStatusTxt"
-            android:fontFamily="@font/ibm_plex_mono_medium"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:layout_marginBottom="8dp"
-            android:textAppearance="?attr/textAppearanceBodyMedium"
-            android:textColor="@color/dogan_on_surface" />
-
-        <TextView
             android:id="@+id/connectionErrorTxt"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

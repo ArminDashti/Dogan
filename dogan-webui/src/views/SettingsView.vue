@@ -128,7 +128,7 @@ onMounted(() => {
               <div>
                 <p class="settings-row-label">Selected device</p>
                 <p class="settings-row-help">
-                  Used by Device, Stream, Gallery and Metrics. Picking a row on Device changes it too.
+                  Used by Device, Gallery and Metrics. Picking a row on Device changes it too.
                 </p>
               </div>
               <div class="settings-row-control">

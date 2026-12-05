@@ -11,7 +11,7 @@ import com.google.android.material.appbar.MaterialToolbar
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
-/** Diagnostics screen for internet, server API, and WebRTC connectivity tests. */
+/** Diagnostics screen for internet and server API connectivity tests. */
 class DiagnosticsActivity : AppCompatActivity() {
     private val settingsStore by lazy { SettingsStore(this) }
     private lateinit var resultsContainer: LinearLayout
@@ -28,11 +28,10 @@ class DiagnosticsActivity : AppCompatActivity() {
 
         findViewById<Button>(R.id.testInternetBtn).setOnClickListener { runTest(TestType.INTERNET) }
         findViewById<Button>(R.id.testServerApiBtn).setOnClickListener { runTest(TestType.SERVER_API) }
-        findViewById<Button>(R.id.testWebRtcBtn).setOnClickListener { runTest(TestType.WEBRTC) }
         findViewById<Button>(R.id.runAllTestsBtn).setOnClickListener { runTest(TestType.ALL) }
     }
 
-    private enum class TestType { INTERNET, SERVER_API, WEBRTC, ALL }
+    private enum class TestType { INTERNET, SERVER_API, ALL }
 
     private fun runTest(type: TestType) {
         statusTxt.setText(R.string.diagnostics_running)
@@ -48,7 +47,6 @@ class DiagnosticsActivity : AppCompatActivity() {
             val results = when (type) {
                 TestType.INTERNET -> listOf(tester.testInternet())
                 TestType.SERVER_API -> listOf(tester.testServerApi(settings.serverBaseUrl))
-                TestType.WEBRTC -> listOf(tester.testStreaming(settings.serverBaseUrl))
                 TestType.ALL -> tester.runAll(settings.serverBaseUrl)
             }
 

@@ -93,7 +93,6 @@ class SettingsActivity : AppCompatActivity() {
         val connectionBtn = findViewById<MaterialButton>(R.id.connectionBtn)
         val pingStatusTxt = findViewById<TextView>(R.id.pingStatusTxt)
         val apiStatusTxt = findViewById<TextView>(R.id.apiStatusTxt)
-        val streamStatusTxt = findViewById<TextView>(R.id.streamStatusTxt)
         val connectionErrorTxt = findViewById<TextView>(R.id.connectionErrorTxt)
         val username = findViewById<TextInputEditText>(R.id.usernameInput)
         val password = findViewById<TextInputEditText>(R.id.passwordInput)
@@ -103,7 +102,7 @@ class SettingsActivity : AppCompatActivity() {
 
         fun refreshStatusUi() {
             updateConnectionButton(connectionBtn, ServerConnectionManager.status.value)
-            updateConnectivityStatusPanel(pingStatusTxt, apiStatusTxt, streamStatusTxt, connectionErrorTxt)
+            updateConnectivityStatusPanel(pingStatusTxt, apiStatusTxt, connectionErrorTxt)
         }
 
         connectionBtn.setOnClickListener { toggleConnection() }
@@ -119,21 +118,10 @@ class SettingsActivity : AppCompatActivity() {
         }
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                StreamStatusCache.streaming.collect { refreshStatusUi() }
-            }
-        }
-        lifecycleScope.launch {
-            repeatOnLifecycle(Lifecycle.State.STARTED) {
-                StreamStatusCache.activeSessionCount.collect { refreshStatusUi() }
-            }
-        }
-        lifecycleScope.launch {
-            repeatOnLifecycle(Lifecycle.State.STARTED) {
                 while (isActive) {
                     if (ServerConnectionManager.isConnected()) {
                         val current = settingsStore.settingsFlow.first()
                         ServerConnectionManager.refreshPing(this@SettingsActivity, current)
-                        ServerConnectionManager.refreshStreamingConnections(this@SettingsActivity, current)
                     }
                     delay(30_000L)
                 }
@@ -152,7 +140,6 @@ class SettingsActivity : AppCompatActivity() {
     private fun updateConnectivityStatusPanel(
         pingStatusTxt: TextView,
         apiStatusTxt: TextView,
-        streamStatusTxt: TextView,
         connectionErrorTxt: TextView,
     ) {
         val latency = PingLatencyCache.latencyMs.value
@@ -166,21 +153,7 @@ class SettingsActivity : AppCompatActivity() {
             R.string.api_connection_status,
             getString(if (apiConnected) R.string.connected_label else R.string.disconnected_label),
         )
-        val streamingConnected = StreamStatusCache.isConnected
-        val sessions = StreamStatusCache.activeSessionCount.value
-        streamStatusTxt.text = if (sessions > 0) {
-            getString(
-                R.string.streaming_connection_status_sessions,
-                getString(if (streamingConnected) R.string.connected_label else R.string.disconnected_label),
-                sessions,
-            )
-        } else {
-            getString(
-                R.string.streaming_connection_status,
-                getString(if (streamingConnected) R.string.connected_label else R.string.disconnected_label),
-            )
-        }
-        val error = ServerConnectionManager.lastError ?: StreamStatusCache.lastError.value
+        val error = ServerConnectionManager.lastError
         if (error.isNullOrBlank()) {
             connectionErrorTxt.visibility = View.GONE
             connectionErrorTxt.text = ""

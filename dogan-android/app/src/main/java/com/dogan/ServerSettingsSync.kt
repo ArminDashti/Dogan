@@ -87,12 +87,6 @@ object ServerSettingsSync {
         if (remote.has("api_port")) {
             updated = updated.copy(apiPort = remote.getInt("api_port"))
         }
-        if (remote.has("stream_endpoint")) {
-            updated = updated.copy(streamEndpoint = remote.getString("stream_endpoint"))
-        }
-        if (remote.has("stream_port")) {
-            updated = updated.copy(streamPort = remote.getInt("stream_port"))
-        }
         if (remote.has("active_camera")) {
             updated = updated.copy(activeCamera = CameraFacing.fromStoredValue(remote.getString("active_camera")))
         }
@@ -132,9 +126,6 @@ object ServerSettingsSync {
             updated = updated.copy(
                 logRetentionDays = SettingsStore.normalizeLogRetentionDays(remote.getInt("log_retention_days")),
             )
-        }
-        if (remote.has("stream_mode")) {
-            updated = updated.copy(streamMode = StreamMode.fromStoredValue(remote.getString("stream_mode")))
         }
         if (remote.has("settings_sync_interval_sec")) {
             updated = updated.copy(

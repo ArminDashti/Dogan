@@ -31,7 +31,7 @@ const initials = computed(() => userInitials(authStore.user))
       <section>
         <h2 class="settings-section-title">About</h2>
         <div class="settings-card p-5 text-sm text-[var(--muted)]">
-          <p>Dogan monitors edge devices, live streams, and telemetry from one control center.</p>
+          <p>Dogan monitors edge devices and telemetry from one control center.</p>
           <p class="mt-3">
             <a
               href="https://github.com/armindashti"

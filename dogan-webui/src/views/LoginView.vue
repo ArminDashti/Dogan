@@ -48,7 +48,7 @@ async function handleSubmit(): Promise<void> {
         </div>
         <h1 class="mt-6 text-3xl font-semibold tracking-tight text-[var(--text)]">Sign in</h1>
         <p class="mt-2 text-sm text-[var(--muted)]">
-          Access devices, streams, and field telemetry.
+          Access devices and field telemetry.
         </p>
       </div>
 

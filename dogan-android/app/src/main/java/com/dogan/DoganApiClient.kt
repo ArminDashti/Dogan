@@ -14,7 +14,7 @@ import java.time.Instant
 import java.util.concurrent.TimeUnit
 
 /**
- * HTTP client for the Dogan API only (auth, telemetry, sounds, diagnostics, streaming session).
+ * HTTP client for the Dogan API only (auth, telemetry, sounds, diagnostics).
  *
  * Camera frames leave the phone via [submitTelemetry] → `POST {base}/api/v1/telemetry`.
  * Do not call LLM providers from Android; the Dogan API forwards stored frames server-side.
@@ -30,22 +30,17 @@ class DoganApiClient(
         return authenticate(baseUrl)
     }
 
-    /** Authenticate and verify the same bearer works for streaming session creation. */
-    fun connectWithApiAndStreaming(baseUrl: String): ConnectProbeResult {
+    /** Authenticate and register the device with the API. */
+    fun connectWithApi(baseUrl: String): ConnectProbeResult {
         if (!isValidBaseUrl(baseUrl)) {
-            return ConnectProbeResult(false, false, "Invalid server URL")
+            return ConnectProbeResult(false, "Invalid server URL")
         }
         val auth = authenticateDetailed(baseUrl)
         if (!auth.success) {
-            return ConnectProbeResult(false, false, auth.error ?: "Authentication failed")
+            return ConnectProbeResult(false, auth.error ?: "Authentication failed")
         }
         registerDevice(baseUrl)
-        val streaming = probeStreamingAvailable(baseUrl)
-        return ConnectProbeResult(
-            apiOk = true,
-            streamingOk = streaming.success,
-            error = if (streaming.success) null else streaming.error,
-        )
+        return ConnectProbeResult(true)
     }
 
     fun pingHealthWithLatency(baseUrl: String): HealthResult? {
@@ -58,24 +53,10 @@ class DoganApiClient(
         return try {
             httpClient.newCall(request).execute().use { response ->
                 val latency = System.currentTimeMillis() - start
-                val body = response.body?.string().orEmpty()
-                var streamingConfigured = false
-                var turnDomain = ""
-                if (body.isNotBlank()) {
-                    try {
-                        val json = JSONObject(body)
-                        streamingConfigured = json.optBoolean("streaming_configured", false)
-                        turnDomain = json.optString("turn_domain", "")
-                    } catch (_: Exception) {
-                        Unit
-                    }
-                }
                 HealthResult(
                     success = response.isSuccessful,
                     latencyMs = latency,
                     httpCode = response.code,
-                    streamingConfigured = streamingConfigured,
-                    turnDomain = turnDomain,
                 )
             }
         } catch (e: Exception) {
@@ -94,29 +75,6 @@ class DoganApiClient(
             token = if (detailed.success) SessionCredentials.bearerToken else null,
             error = detailed.error,
         )
-    }
-
-    fun listWebRtcConnections(baseUrl: String): List<WebRtcConnectionInfo> {
-        if (!ensureAuthenticated(baseUrl)) return emptyList()
-        val json = getAuthenticatedObject(baseUrl, "/api/v1/webrtc/connections?device-id=$deviceId")
-            ?: return emptyList()
-        val array = json.optJSONArray("connections") ?: return emptyList()
-        val result = ArrayList<WebRtcConnectionInfo>(array.length())
-        for (i in 0 until array.length()) {
-            val item = array.optJSONObject(i) ?: continue
-            result.add(
-                WebRtcConnectionInfo(
-                    id = item.optLong("id"),
-                    deviceId = item.optString("device_id"),
-                    room = item.optString("room"),
-                    identity = item.optString("identity"),
-                    role = item.optString("role"),
-                    status = item.optString("status"),
-                    disconnectedAt = item.optString("disconnected_at").takeIf { it.isNotBlank() },
-                ),
-            )
-        }
-        return result
     }
 
     fun submitTelemetry(baseUrl: String, payload: JSONObject): Boolean {
@@ -182,29 +140,6 @@ class DoganApiClient(
                 if (!response.isSuccessful) return null
                 response.body?.bytes()
             }
-        } catch (_: Exception) {
-            null
-        }
-    }
-
-    fun createWebRtcSession(baseUrl: String): WebRtcSessionResult? {
-        if (!ensureAuthenticated(baseUrl)) return null
-        val payload = JSONObject().put("device_id", deviceId).toString()
-        val result = postAuthenticatedWithBody(baseUrl, "/api/v1/webrtc/session", payload)
-        if (result.body.isNullOrBlank()) return null
-        return try {
-            val json = JSONObject(result.body!!)
-            WebRtcSessionResult(
-                sessionId = json.optString("session_id"),
-                token = json.optString("token"),
-                whipUrl = json.optString("whip_url"),
-                websocketPublishUrl = json.optString("websocket_publish_url"),
-                path = json.optString("path"),
-                url = json.optString("url"),
-                room = json.optString("room"),
-                identity = json.optString("identity"),
-                iceServers = json.optJSONArray("ice_servers"),
-            )
         } catch (_: Exception) {
             null
         }
@@ -382,21 +317,6 @@ class DoganApiClient(
         }
     }
 
-    private fun probeStreamingAvailable(baseUrl: String): AuthResult {
-        return try {
-            val health = pingHealthWithLatency(baseUrl)
-            when {
-                health == null -> AuthResult(false, error = "Health check failed")
-                !health.success -> AuthResult(false, error = "Health check HTTP ${health.httpCode}")
-                !health.streamingConfigured ->
-                    AuthResult(false, error = "MediaMTX streaming is not configured on the server")
-                else -> AuthResult(true)
-            }
-        } catch (e: Exception) {
-            AuthResult(false, error = e.message ?: "Streaming probe failed")
-        }
-    }
-
     private fun parseErrorMessage(body: String): String? {
         if (body.isBlank()) return null
         return try {
@@ -481,8 +401,6 @@ class DoganApiClient(
         val latencyMs: Long,
         val httpCode: Int = 0,
         val error: String? = null,
-        val streamingConfigured: Boolean = false,
-        val turnDomain: String = "",
     )
 
     data class AuthResult(
@@ -494,39 +412,10 @@ class DoganApiClient(
 
     data class ConnectProbeResult(
         val apiOk: Boolean,
-        val streamingOk: Boolean,
         val error: String? = null,
     ) {
-        val success: Boolean get() = apiOk && streamingOk
+        val success: Boolean get() = apiOk
     }
-
-    data class WebRtcConnectionInfo(
-        val id: Long,
-        val deviceId: String,
-        val room: String,
-        val identity: String,
-        val role: String,
-        val status: String,
-        val disconnectedAt: String?,
-    ) {
-        val isActive: Boolean
-            get() = disconnectedAt.isNullOrBlank() &&
-                (status.equals("active", ignoreCase = true) ||
-                    status.equals("connected", ignoreCase = true) ||
-                    status.isBlank())
-    }
-
-    data class WebRtcSessionResult(
-        val sessionId: String,
-        val token: String,
-        val whipUrl: String,
-        val websocketPublishUrl: String,
-        val path: String,
-        val url: String,
-        val room: String,
-        val identity: String,
-        val iceServers: JSONArray?,
-    )
 
     private data class PostResponse(val result: PostResult, val body: String?)
 
