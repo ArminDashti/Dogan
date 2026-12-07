@@ -114,7 +114,9 @@ Multipart form:
 
 ## WebRTC (MediaMTX WHIP)
 
-Streaming uses **MediaMTX over WHIP/WHEP**. The server issues short-lived stream tokens; Android publishes with an HTTP POST of SDP to the WHIP URL, and the web plays over WHEP. Custom WebSocket signaling is not used.
+> **Android note:** the Android app no longer publishes a stream. The endpoints below remain available for the web console and other publishers.
+
+Streaming uses **MediaMTX over WHIP/WHEP**. The server issues short-lived stream tokens; a publisher POSTs SDP to the WHIP URL, and the web plays over WHEP. Custom WebSocket signaling is not used.
 
 ### POST /streaming/token
 

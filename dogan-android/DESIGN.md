@@ -1,68 +1,63 @@
 # Dogan Android — Design System
 
-**World:** Lot Signal (cabin dark adaptation)  
-**Mode:** Operate  
-**Composition:** Bay Gate Board (seed `seed:706882650aefd847`)  
-**Anti-reference:** Prior dark Inter + generic green Material hub (`#121212` / `#2E7D32` full-bleed mode paints)
+**World:** Cursor Dark (shared with the Dogan web Control Center)
+**Mode:** Operate
+**Anti-reference:** Prior Lot Signal teal hub (`#0B6E4F`), generic Dark+ blue admin (`#1e1e1e` / `#2563eb`), purple glow
 
 ## Intent
 
-Field-ops phone UI that shares Lot Signal with the Dogan web Control Center: bay teal, barrier amber, concrete-cool surfaces — remapped to a dark cabin scheme for in-vehicle glances. Precision and arming clarity over expression. Brand lives in the Dogan mark, Bricolage type, and signal lamp — not purple glow or dashboard clutter.
+Field-device console for arming a phone as a Watchman or Copilot unit. Near-black surfaces, Nord-blue primary, amber for live attention. Precision and scanability over expression; the brand lives in the Dogan wordmark, mono readings and signal color — not decoration.
 
-## Color (Material roles)
+## Color (Compose tokens in `ui/theme/Theme.kt`)
 
-| Role | Hex | Resource |
-|------|-----|----------|
-| Background / surface | `#101820` | `dogan_surface` |
-| Surface variant | `#15202B` | `dogan_surface_variant` |
-| Elevated / container | `#1A2834` | `dogan_surface_elevated` |
-| Outline | `#2A3A48` | `dogan_outline` |
-| On surface | `#E8EDF1` | `dogan_on_surface` |
-| On surface muted | `#8AA0B2` | `dogan_on_surface_secondary` |
-| Primary / bay | `#0B6E4F` | `dogan_primary` |
-| Primary dark | `#085A41` | `dogan_primary_dark` |
-| Primary light | `#3D9B78` | `dogan_primary_light` |
-| On primary | `#FFFFFF` | `dogan_on_primary` |
-| Signal / live attention | `#C9780E` | `dogan_signal` |
-| Danger | `#E07070` | `dogan_danger` |
-| Mode selected | `#0B6E4F` | `dogan_mode_selected` |
-| Mode unselected | `#15202B` | `dogan_mode_unselected` |
-
-`color-scheme: dark`. Camera/media surfaces stay black when present.
+| Role | Hex | Token |
+|------|-----|-------|
+| Background | `#181818` | `Bg` / `dogan_surface` |
+| Surface | `#141414` | `Surface` |
+| Raised panel | `#1C1C1C` | `Raised` |
+| Raised high | `#232323` | `RaisedHigh` |
+| Border | `#2E2E2E` | `Border` |
+| Text | `#F0F0F0` | `Text` |
+| Muted | `#B3F0F0F0` | `Muted` |
+| Primary | `#81A1C1` | `Accent` |
+| On primary | `#191C22` | `OnAccent` |
+| Accent wash | `#2681A1C1` | `AccentSoft` |
+| Signal / attention | `#C9780E` | `Signal` |
+| Live / pass | `#3FA266` | `Live` |
+| Danger | `#E34671` | `Danger` |
+| Switch off | `#39393D` | `SwitchOff` |
+| Switch on | `#34C759` | `SwitchOn` (Material track) |
 
 ## Typography
 
-- **UI:** Bricolage Grotesque (400 / 600 / 700) via Material type scale
-- **Readings / status:** IBM Plex Mono Medium for ping, API, streaming lines and logs
-- Roles: Title Large for Dogan mark; Title Medium for bay labels; Body Medium for settings; Label Medium for service lane
+- **UI:** Bricolage Grotesque (400 / 600 / 700) via the Material type scale
+- **Readings / status:** IBM Plex Mono Medium for link, ping, mode, log lines and timestamps
+- Dogan wordmark uses Display Large with tight tracking; section labels are 10–11sp uppercase with wide tracking
 
 ## Shape & space
 
-- Radius: 8dp bays/panels, 6dp service controls (no pill clusters except signal lamp)
-- Hub padding: 16–20dp; bay min height 96dp; gear target 56dp (≥48dp)
-- Atmosphere: solid tonal surfaces; no diagonal stall texture on phone (web-only)
+- Radius: 8dp panels, 6dp controls and tabs (no pill clusters except status chips)
+- Page padding: 20dp; panel padding 16dp; bay cards min height 96dp
+- Atmosphere: flat tonal panels, 1dp border, no shadows; solid background
 
 ## Components
 
-- **Bay rows:** tonal surface + 1dp outline; armed = primary fill; gear is outline tonal
-- **Signal chip:** mono label + amber lamp when connected-degraded/attention; teal when healthy; danger tint when disconnected
-- **Service lane:** three equal outline buttons (Settings / Logs / Exit)
-- **Settings:** Outlined TextInput; primary filled Connect when disconnected action needed; snackbars for transient feedback
-- **Diagnostics cards:** surface-variant panels (never light `#F5F5F5` on dark)
+- **Panels:** raised fill + 1dp border, no shadow
+- **Mode bays:** icon tile + title + status (`ARMED` / `IDLE`); selected = accent wash + accent border; tapping the active bay returns to Standby
+- **Status pill:** mono uppercase label + dot; live green, signal amber, danger pink, muted grey
+- **Settings tabs:** horizontally scrollable chips; active = accent fill with dark label
+- **Inputs:** dark surface, 1dp border, accent focus ring, mono text, debounced auto-save
+- **Buttons:** accent fill with dark label; destructive action uses danger fill
+- **Diagnostics cards:** panel per check with PASS / FAIL pill and mono detail line
 
 ## Motion
 
-1. Mode bay color crossfade ~180ms on arm/disarm
-2. Signal lamp alpha pulse while connecting (honor Remove animations → static)
-3. Shared-axis feel on settings open via system default activity transition
-
-## Raises applied
-
-- From split-flap challenger: connection status updates cascade through signal chip text + lamp, not whole-chrome repaints
+1. Default Compose state transitions; no custom choreography
+2. Snackbar for transient connection feedback
 
 ## Do not
 
-- Dark-default generic green admin skins, Inter as brand face, purple accents, glow, cream+serif+terracotta
-- Emoji icons; painting entire Connectivity chrome red/green as the only status
-- Hero marketing clutter on Operate screens
-- Bottom-nav cargo-cult from iOS; this hub is an arming console
+- Teal/green admin skins, Inter as brand face, purple accents, glow, cream+serif+terracotta
+- Emoji icons; whole-screen red/green paints as the only status signal
+- Bottom navigation or hero marketing clutter on Operate screens
+- Any live-stream, WHIP, WHEP, WebRTC or streaming-status surface in the Android app

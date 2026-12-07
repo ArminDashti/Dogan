@@ -1,8 +1,6 @@
 # Settings guide
 
-Settings open as **focused section screens** from the main button grid. There is no global Save button: each change is written to DataStore immediately and, when connected, pushed with `PUT /api/v1/settings` (`platform=android`, `key`, `value`).
-
-Each section (except Copilot, unchanged) follows **Configure → Retention → Browse → Danger**.
+Settings open as **tabs** on the Settings screen (Connectivity, Watchman, Copilot, General). There is no global Save button: each change is written to DataStore immediately and, when connected, pushed with `PUT /api/v1/settings` (`platform=android`, `key`, `value`).
 
 ## Connectivity
 
@@ -11,8 +9,7 @@ Each section (except Copilot, unchanged) follows **Configure → Retention → B
 | Username | `username` | Required; default `armin` |
 | Password | `password` | Required; default `dogan123` |
 | API URL | `api_endpoint` + `api_port` | Combined `host:port` field |
-| Stream URL | `stream_endpoint` + `stream_port` | Combined `host:port` field |
-| Status panel | — | Ping ms, API, Streaming |
+| Status panel | — | Ping ms, API |
 | Connect / Disconnect | — | Manual only; default Disconnected; no auto-connect |
 | Keep logs (days) | `log_retention_days` | Shared app-wide |
 | Logs / Flush history / Flush logs | — | Local actions |
@@ -48,7 +45,7 @@ Field set covers alerts, distance, history frames, alert duration, frame quality
 | Custom jolt scale | `custom_jolt_scale` | 1.0 (shown when Custom) |
 | Keep logs | `log_retention_days` | 7 |
 
-Battery: Watchman uses duty-cycled stills, balanced GPS, MediaMTX WHIP streaming when connected, and timed wake locks between work. Jolt/mic stay on for alerts. Copilot does not publish streams.
+Battery: Watchman uses duty-cycled stills, balanced GPS, and timed wake locks between work. Jolt/mic stay on for alerts.
 
 UI label is **Watchman**; stored/API mode value remains `watcher`.
 
@@ -60,7 +57,7 @@ UI label is **Watchman**; stored/API mode value remains `watcher`.
 | Sync interval (sec) | `settings_sync_interval_sec` | Default **15** (min 10) |
 | Keep alive (min) | `screen_on_interval_min` | 0 = off |
 | Keep logs (days) | `log_retention_days` | |
-| Logs | — | Opens LogsActivity |
+| Logs | — | Opens the Logs screen |
 
 ## Sync behavior
 

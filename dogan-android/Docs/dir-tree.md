@@ -19,16 +19,17 @@ dogan-android/
 │   └── src/main/
 │       ├── AndroidManifest.xml
 │       ├── java/com/dogan/
-│       │   ├── MainActivity.kt        # Button-grid hub
+│       │   ├── MainActivity.kt        # Compose app host
 │       │   ├── CaptureService.kt      # FG service (duty-cycle camera, sensors)
 │       │   ├── DoganCamera.kt         # CameraX bind / still / preview
 │       │   ├── VehicleMotionDetector.kt
 │       │   ├── ModeController.kt
 │       │   ├── OperatingMode.kt
 │       │   ├── SettingsStore.kt
-│       │   └── …                      # API, telemetry, WHIP streaming, UI
+│       │   ├── ui/                    # Compose screens, theme, AppViewModel
+│       │   └── …                      # API, telemetry, background jobs
 │       └── res/
-│           ├── layout/
+│           ├── font/
 │           ├── drawable/
 │           └── values/
 ├── credentials.txt                    # Dev username/password (gitignored)
