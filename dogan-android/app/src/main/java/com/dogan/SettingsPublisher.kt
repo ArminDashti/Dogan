@@ -56,8 +56,6 @@ object SettingsPublisher {
         val keys = linkedMapOf<String, Any?>(
             "api_endpoint" to settings.apiEndpoint,
             "api_port" to settings.apiPort,
-            "stream_endpoint" to settings.streamEndpoint,
-            "stream_port" to settings.streamPort,
             "active_camera" to settings.activeCamera.toStoredValue(),
             "telemetry_interval_sec" to settings.telemetryIntervalSec,
             "gps_interval_sec" to settings.gpsIntervalSec,

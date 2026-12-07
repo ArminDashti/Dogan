@@ -3,7 +3,7 @@ package com.dogan
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** Runs connectivity diagnostics for internet, server API, and streaming. */
+/** Runs connectivity diagnostics for internet and the server API. */
 class ConnectivityTester(
     private val apiClient: DoganApiClient,
 ) {
@@ -63,33 +63,10 @@ class ConnectivityTester(
         )
     }
 
-    suspend fun testStreaming(baseUrl: String): TestResult = withContext(Dispatchers.IO) {
-        val session = apiClient.createWebRtcSession(baseUrl)
-        if (session == null) {
-            return@withContext TestResult(
-                name = "Streaming",
-                passed = false,
-                latencyMs = 0,
-                detail = "Could not create WebRTC session",
-            )
-        }
-        val whipUrl = session.whipUrl.ifBlank { session.url }
-        val hasToken = session.token.isNotBlank()
-        val hasUrl = whipUrl.isNotBlank()
-        val hasPath = session.path.isNotBlank()
-        TestResult(
-            name = "Streaming",
-            passed = hasToken && hasUrl && hasPath,
-            latencyMs = 0,
-            detail = "Session=${session.sessionId}, path=${session.path}, token=$hasToken, url=$hasUrl",
-        )
-    }
-
     suspend fun runAll(baseUrl: String): List<TestResult> {
         return listOf(
             testInternet(),
             testServerApi(baseUrl),
-            testStreaming(baseUrl),
         )
     }
 }

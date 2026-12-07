@@ -1,18 +1,27 @@
 package com.dogan
 
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
+import androidx.core.content.ContextCompat
 import kotlin.math.sqrt
 
 /** Samples microphone amplitude and feeds cabin noise archive. */
 class AudioCapture(
+    private val context: Context,
     private val onSpike: ((Double) -> Unit)? = null,
     private val cabinNoiseArchive: CabinNoiseArchive? = null,
 ) {
     private var audioRecord: AudioRecord? = null
     @Volatile private var running = false
     private var thread: Thread? = null
+
+    fun hasRecordPermission(): Boolean =
+        ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
+            PackageManager.PERMISSION_GRANTED
 
     @Volatile
     var currentRms: Double = 0.0
