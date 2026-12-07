@@ -24,7 +24,6 @@ object ServerConnectionManager {
     fun connect(context: Context, settings: AppSettings): Boolean {
         _status.value = ConnectionStatus.CONNECTING
         lastError = null
-        StreamStatusCache.setError(null)
         SessionCredentials.updateFrom(settings)
         AppLogger.info("Server", "Connecting to ${settings.serverBaseUrl}")
 
@@ -37,12 +36,11 @@ object ServerConnectionManager {
 
         val deviceId = DeviceIdentity.resolveDeviceId(context)
         val client = DoganApiClient(deviceId = deviceId)
-        val probe = client.connectWithApiAndStreaming(settings.serverBaseUrl)
+        val probe = client.connectWithApi(settings.serverBaseUrl)
 
         if (!probe.apiOk) {
             _status.value = ConnectionStatus.FAILED
             lastError = probe.error ?: "Authentication or health check failed"
-            StreamStatusCache.clear()
             AppLogger.error("Server", lastError!!)
             client.consumeSslWarning()?.let { warning ->
                 AppLogger.warn("SSL", warning)
@@ -57,13 +55,8 @@ object ServerConnectionManager {
         AppLogger.info("Server", "API connected")
         ServerSettingsSync.start(context)
         refreshPing(context, settings)
-        refreshStreamingStatus(client, settings.serverBaseUrl, probe.streamingOk, probe.error)
         client.consumeSslWarning()?.let { warning ->
             AppLogger.warn("SSL", warning)
-        }
-        if (!probe.streamingOk) {
-            lastError = probe.error ?: "Streaming is not available"
-            AppLogger.warn("Server", lastError!!)
         }
         return true
     }
@@ -74,7 +67,6 @@ object ServerConnectionManager {
         lastError = null
         SessionCredentials.clearToken()
         PingLatencyCache.clear()
-        StreamStatusCache.clear()
         AppLogger.info("Server", "Disconnected")
     }
 
@@ -95,33 +87,5 @@ object ServerConnectionManager {
                 PingLatencyCache.update(health.latencyMs)
             }
         }.start()
-    }
-
-    fun refreshStreamingConnections(context: Context, settings: AppSettings) {
-        if (!isConnected()) return
-        Thread {
-            SessionCredentials.updateFrom(settings)
-            val client = DoganApiClient(deviceId = DeviceIdentity.resolveDeviceId(context))
-            refreshStreamingStatus(client, settings.serverBaseUrl, streamingOk = null, error = null)
-        }.start()
-    }
-
-    private fun refreshStreamingStatus(
-        client: DoganApiClient,
-        baseUrl: String,
-        streamingOk: Boolean?,
-        error: String?,
-    ) {
-        if (streamingOk == false) {
-            StreamStatusCache.setError(error)
-        }
-        val connections = client.listWebRtcConnections(baseUrl)
-        val active = connections.count { it.isActive }
-        StreamStatusCache.setActiveSessionCount(active)
-        if (streamingOk == true || StreamStatusCache.streaming.value || active > 0) {
-            StreamStatusCache.setError(null)
-        } else if (error != null) {
-            StreamStatusCache.setError(error)
-        }
     }
 }

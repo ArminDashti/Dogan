@@ -36,9 +36,6 @@
     <string name="api_endpoint">API endpoint</string>
     <string name="api_port">API port</string>
     <string name="api_url">API URL</string>
-    <string name="stream_endpoint">Stream endpoint</string>
-    <string name="stream_port">Stream port</string>
-    <string name="stream_url">Stream URL</string>
     <string name="keep_frames_hours">Keep frames (hours)</string>
     <string name="flush_history">Flush history</string>
     <string name="recording_audio_mode">Audio</string>
@@ -107,8 +104,6 @@
     <string name="ping_status_ms">Ping: %1$d ms</string>
     <string name="ping_status_unknown">Ping: —</string>
     <string name="api_connection_status">API: %1$s</string>
-    <string name="streaming_connection_status">Streaming: %1$s</string>
-    <string name="streaming_connection_status_sessions">Streaming: %1$s (%2$d sessions)</string>
 
     <string name="server_connected">Connected to server</string>
     <string name="server_connected_with_warning">Connected to API — %1$s</string>
@@ -135,7 +130,6 @@
     <string name="diagnostics_fail">FAIL</string>
     <string name="test_internet">Test Internet</string>
     <string name="test_server_api">Test Server API</string>
-    <string name="test_webrtc">Test Streaming</string>
     <string name="run_all_tests">Run All Tests</string>
 
     <string name="save">Save</string>

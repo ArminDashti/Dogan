@@ -23,8 +23,6 @@ data class ModeSettings(
 data class AppSettings(
     val apiEndpoint: String,
     val apiPort: Int,
-    val streamEndpoint: String,
-    val streamPort: Int,
     val username: String,
     val password: String,
     val captureIntervalMs: Long,
@@ -36,7 +34,6 @@ data class AppSettings(
     val sendingImageQuality: ImageQuality,
     val alertVolume: AlertVolume,
     val alertDuration: AlertDuration,
-    val streamMode: StreamMode,
     val settingsSyncIntervalSec: Int,
     val telemetryRetentionHours: Int,
     val joltSensitivity: SensitivityLevel,
@@ -66,7 +63,6 @@ data class AppSettings(
     val latencyIntervalSec: Int,
 ) {
     val serverBaseUrl: String get() = EndpointUrlBuilder.buildApiBaseUrl(apiEndpoint, apiPort)
-    val streamBaseUrl: String get() = EndpointUrlBuilder.buildStreamUrl(streamEndpoint, streamPort)
     val telemetryIntervalMs: Long get() = telemetryIntervalSec * 1000L
     val fastestSensorIntervalMs: Long
         get() = listOf(
@@ -104,8 +100,6 @@ class SettingsStore(private val context: Context) {
     private val legacyUrlKey = stringPreferencesKey("server_url")
     private val apiEndpointKey = stringPreferencesKey("api_endpoint")
     private val apiPortKey = intPreferencesKey("api_port")
-    private val streamEndpointKey = stringPreferencesKey("stream_endpoint")
-    private val streamPortKey = intPreferencesKey("stream_port")
     private val usernameKey = stringPreferencesKey("username")
     private val passwordKey = stringPreferencesKey("password")
     private val intervalKey = longPreferencesKey("capture_interval_ms")
@@ -119,7 +113,6 @@ class SettingsStore(private val context: Context) {
     private val sendingQualityKey = stringPreferencesKey("sending_image_quality")
     private val alertVolumeKey = stringPreferencesKey("alert_volume")
     private val alertDurationKey = stringPreferencesKey("alert_duration")
-    private val streamModeKey = stringPreferencesKey("stream_mode")
     private val settingsSyncIntervalKey = intPreferencesKey("settings_sync_interval_sec")
     private val telemetryRetentionHoursKey = intPreferencesKey("telemetry_retention_hours")
     private val joltSensitivityKey = stringPreferencesKey("jolt_sensitivity")
@@ -161,8 +154,6 @@ class SettingsStore(private val context: Context) {
         AppSettings(
             apiEndpoint = apiEndpoint,
             apiPort = apiPort,
-            streamEndpoint = pref[streamEndpointKey] ?: DEFAULT_STREAM_ENDPOINT,
-            streamPort = pref[streamPortKey] ?: DEFAULT_STREAM_PORT,
             username = normalizeFleetUsername(pref[usernameKey]),
             password = normalizeFleetPassword(pref[usernameKey], pref[passwordKey]),
             captureIntervalMs = normalizeIntervalMs(pref[intervalKey] ?: DEFAULT_INTERVAL_MS),
@@ -180,7 +171,6 @@ class SettingsStore(private val context: Context) {
             sendingImageQuality = ImageQuality.fromStoredValue(pref[sendingQualityKey]),
             alertVolume = AlertVolume.fromStoredValue(pref[alertVolumeKey]),
             alertDuration = AlertDuration.fromStoredValue(pref[alertDurationKey]),
-            streamMode = StreamMode.fromStoredValue(pref[streamModeKey]),
             settingsSyncIntervalSec = normalizeSettingsSyncIntervalSec(
                 pref[settingsSyncIntervalKey] ?: DEFAULT_SETTINGS_SYNC_INTERVAL_SEC,
             ),
@@ -229,8 +219,6 @@ class SettingsStore(private val context: Context) {
         context.dataStore.edit { pref ->
             pref[apiEndpointKey] = settings.apiEndpoint.trim()
             pref[apiPortKey] = settings.apiPort
-            pref[streamEndpointKey] = settings.streamEndpoint.trim()
-            pref[streamPortKey] = settings.streamPort
             pref[usernameKey] = settings.username.trim()
             pref[passwordKey] = settings.password
             pref[legacyUrlKey] = settings.serverBaseUrl
@@ -244,7 +232,6 @@ class SettingsStore(private val context: Context) {
             pref[sendingQualityKey] = settings.sendingImageQuality.toStoredValue()
             pref[alertVolumeKey] = settings.alertVolume.toStoredValue()
             pref[alertDurationKey] = settings.alertDuration.toStoredValue()
-            pref[streamModeKey] = settings.streamMode.toStoredValue()
             pref[settingsSyncIntervalKey] = settings.settingsSyncIntervalSec
             pref[telemetryRetentionHoursKey] = settings.telemetryRetentionHours
             pref[joltSensitivityKey] = settings.joltSensitivity.toStoredValue()
@@ -334,8 +321,6 @@ class SettingsStore(private val context: Context) {
         const val DEFAULT_PASSWORD = "Kp7#mQv2\$nLx9wRd4!bT"
         const val DEFAULT_API_ENDPOINT = "dogan-api.xaigrok.ir"
         const val DEFAULT_API_PORT = 443
-        const val DEFAULT_STREAM_ENDPOINT = "dogan-media.xaigrok.ir"
-        const val DEFAULT_STREAM_PORT = 443
         const val DEFAULT_CUSTOM_JOLT_SCALE = 1.0f
         const val DEFAULT_CUSTOM_SOUND_THRESHOLD = 2500.0
         const val DEFAULT_INTERVAL_MS = 5_000L

@@ -1,20 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ic_launcher_background">#0B6E4F</color>
+    <color name="ic_launcher_background">#181818</color>
 
-    <color name="dogan_surface">#101820</color>
-    <color name="dogan_surface_variant">#15202B</color>
-    <color name="dogan_surface_elevated">#1A2834</color>
-    <color name="dogan_primary">#0B6E4F</color>
-    <color name="dogan_primary_dark">#085A41</color>
-    <color name="dogan_primary_light">#3D9B78</color>
-    <color name="dogan_on_primary">#FFFFFF</color>
-    <color name="dogan_on_surface">#E8EDF1</color>
-    <color name="dogan_on_surface_secondary">#8AA0B2</color>
-    <color name="dogan_outline">#2A3A48</color>
-    <color name="dogan_danger">#E07070</color>
+    <!-- Cursor Dark tokens mirrored from the Dogan web console. -->
+    <color name="dogan_surface">#181818</color>
+    <color name="dogan_surface_variant">#141414</color>
+    <color name="dogan_surface_elevated">#1C1C1C</color>
+    <color name="dogan_primary">#81A1C1</color>
+    <color name="dogan_primary_dark">#6C8BA8</color>
+    <color name="dogan_primary_light">#A5BDD6</color>
+    <color name="dogan_on_primary">#191C22</color>
+    <color name="dogan_on_surface">#F0F0F0</color>
+    <color name="dogan_on_surface_secondary">#B3F0F0F0</color>
+    <color name="dogan_outline">#2E2E2E</color>
+    <color name="dogan_danger">#E34671</color>
     <color name="dogan_signal">#C9780E</color>
     <color name="dogan_warning">#C9780E</color>
-    <color name="dogan_mode_selected">#0B6E4F</color>
-    <color name="dogan_mode_unselected">#15202B</color>
+    <color name="dogan_mode_selected">#81A1C1</color>
+    <color name="dogan_mode_unselected">#1C1C1C</color>
 </resources>

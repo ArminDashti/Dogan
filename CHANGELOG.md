@@ -1,5 +1,17 @@
 # Changelog
 
+## 4.0.0
+
+### Changed (breaking)
+- **Android:** Rebuilt the app from scratch on **Jetpack Compose** with a single-activity, state-driven navigation model (Dashboard → Settings / Logs / Diagnostics), replacing the four View-based activities and every XML layout.
+- **Android:** Adopted the **Cursor Dark** design system shared with the web console — near-black surfaces, Nord-blue primary, amber live signal, Bricolage Grotesque + IBM Plex Mono — with a status-first Dashboard (mode bays, link/ping/mode readout, recent activity).
+- **Android:** Settings is now section tabs (Connectivity, Watchman, Copilot, General) with Compose switches, dropdowns and debounced auto-saving fields; Logs gains section filters and Diagnostics covers internet and API checks.
+- **Android:** Removed the WebRTC/WHIP/WebSocket publisher, MediaMTX/TURN session plumbing, stream settings, stream status and the RootEncoder dependency. The phone no longer publishes a live stream; API telemetry and frame upload are unchanged.
+- Android `4.0.0` (versionCode 17); API and WebUI unchanged.
+
+### Fixed
+- **Android:** Restored compilation on `main` — `AudioCapture` now receives a context and owns the `RECORD_AUDIO` permission check used by `CaptureService`.
+
 ## 3.2.0
 
 ### Changed

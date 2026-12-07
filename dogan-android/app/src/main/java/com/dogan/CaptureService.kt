@@ -70,7 +70,6 @@ class CaptureService : Service(), LifecycleOwner {
     private val watcherEngine by lazy { WatcherEngine(alertManager) }
     private val modeController by lazy { ModeController(watcherEngine) }
     private val telemetryUploader by lazy { TelemetryUploader(apiClient, telemetryDatabase) }
-    private val streamPublisher by lazy { WebSocketStreamer(this, apiClient) }
     private val resourceMonitor by lazy { DeviceResourceMonitor(this) }
 
     private lateinit var audioCapture: AudioCapture
@@ -190,7 +189,6 @@ class CaptureService : Service(), LifecycleOwner {
 
         if (ServerConnectionManager.isConnected()) {
             ServerSettingsSync.start(this)
-            maybeStartStreaming(settings)
         }
 
         applySensitivity(settings)
@@ -214,7 +212,6 @@ class CaptureService : Service(), LifecycleOwner {
         startForeground(NOTIF_ID, buildNotification())
         if (ServerConnectionManager.isConnected() && isValidBaseUrl(settings.serverBaseUrl)) {
             ServerSettingsSync.start(this)
-            maybeStartStreaming(settings)
         }
     }
 
@@ -223,19 +220,6 @@ class CaptureService : Service(), LifecycleOwner {
             settings.gpsIntervalSec * 1000L,
             settings.gpsAccuracyForMode(settings.operatingMode).toPriority(),
         )
-    }
-
-    private fun maybeStartStreaming(settings: AppSettings) {
-        if (settings.operatingMode != OperatingMode.WATCHER) {
-            streamPublisher.stop()
-            return
-        }
-        if (ServerConnectionManager.isConnected() && isValidBaseUrl(settings.serverBaseUrl)) {
-            if (streamPublisher.isPublishingSame(settings.serverBaseUrl, settings.streamMode)) {
-                return
-            }
-            streamPublisher.start(settings.serverBaseUrl, settings.streamMode)
-        }
     }
 
     private fun applyAmbientLight(settings: AppSettings) {
@@ -317,7 +301,6 @@ class CaptureService : Service(), LifecycleOwner {
         locationTracker.stop()
         ambientLightSensor.stop()
         audioCapture.stop()
-        streamPublisher.stop()
         alertManager.release()
         wakeLock?.release()
         wakeLock = null
@@ -716,7 +699,6 @@ class CaptureService : Service(), LifecycleOwner {
         if (connected) {
             AppLogger.info("Server", "Auto-connected for ${settings.operatingMode.displayName}")
             ServerSettingsSync.start(this)
-            maybeStartStreaming(settings)
         } else {
             AppLogger.error("Server", "Auto-connect failed: ${ServerConnectionManager.lastError}")
         }

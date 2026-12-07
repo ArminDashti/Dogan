@@ -2,7 +2,7 @@ package com.dogan
 
 import java.net.URI
 
-/** Builds API and stream URLs from endpoint host/port settings. */
+/** Builds API URLs from endpoint host/port settings. */
 object EndpointUrlBuilder {
     fun buildApiBaseUrl(endpoint: String, port: Int): String {
         val host = endpoint.trim().trimEnd('/')
@@ -16,22 +16,6 @@ object EndpointUrlBuilder {
             ":$port"
         }
         return "$scheme://$host$portSuffix/dogan"
-    }
-
-    fun buildStreamUrl(endpoint: String, port: Int): String {
-        val host = endpoint.trim().trimEnd('/')
-        when {
-            host.startsWith("http://") || host.startsWith("https://") -> return host.trimEnd('/')
-            host.startsWith("wss://") -> return "https://" + host.removePrefix("wss://").trimEnd('/')
-            host.startsWith("ws://") -> return "http://" + host.removePrefix("ws://").trimEnd('/')
-        }
-        val scheme = if (port == 443) "https" else "http"
-        val portSuffix = if ((scheme == "wss" && port == 443) || (scheme == "ws" && port == 80)) {
-            ""
-        } else {
-            ":$port"
-        }
-        return "$scheme://$host$portSuffix"
     }
 
     fun parseHostFromUrl(url: String): String {
