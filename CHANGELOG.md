@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.2.0
+
+### Changed
+- **WebUI:** Rebuilt the console around a new **Field Console** design system: graphite-green instrument surfaces, signal-lime interactivity, amber live attention, hazard-stripe accents, Barlow + IBM Plex Mono, numbered navigation channels and a technical grid background.
+- **WebUI:** Device is now an operations cockpit — selectable device strip, live feed, telemetry readout, last capture and session events in one view.
+- **WebUI:** Stream gets an immersive feed and a dedicated control dock (transport segmented control, start/stop/capture, live readout); Gallery uses hover-captioned tiles and a keyboard-dismissable lightbox; Metrics adds a current-readings strip and reworked chart cards; Logs, Settings and Profile share the same panel system.
+- **WebUI:** Responsive shell with an off-canvas navigation drawer below 900px; API health, stream readiness and TURN domain are surfaced in the rail.
+- WebUI `0.6.0`; API and Android unchanged.
+
 ## 3.1.0
 
 ### Added

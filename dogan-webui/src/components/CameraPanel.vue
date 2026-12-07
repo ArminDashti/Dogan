@@ -65,9 +65,7 @@ const canCapture = computed(() => Boolean(props.deviceId) && connectionState.val
 const canToggleMode = computed(
   () => connectionState.value !== 'connecting' && connectionState.value !== 'live',
 )
-const modeButtonLabel = computed(() =>
-  streamMode.value === 'webrtc' ? 'Use HLS fallback' : 'Use WebRTC',
-)
+const modeLabel = computed(() => (streamMode.value === 'webrtc' ? 'WebRTC' : 'HLS'))
 
 function clearVideo(): void {
   const element = videoElement.value
@@ -270,112 +268,148 @@ onUnmounted(() => {
 defineExpose({
   play: playStream,
   stop: stopStream,
+  capture: captureFrame,
   setMode: setStreamMode,
   state: connectionState,
   mode: streamMode,
   canPlay,
   canStop,
+  canCapture,
   statusLabel,
 })
 </script>
 
 <template>
-  <section
-    class="yoda-card overflow-hidden"
-    :class="fill ? 'flex h-full min-h-0 flex-col' : undefined"
-  >
+  <section class="panel panel--flush flex h-full min-h-0 flex-col" aria-label="Camera feed">
     <div
-      class="relative bg-[#0d1218]"
+      class="video-stage"
       :class="fill ? 'min-h-0 flex-1' : 'aspect-video'"
     >
       <video
         ref="videoElement"
-        class="absolute inset-0 h-full w-full object-cover"
+        class="absolute inset-0 z-[1] h-full w-full object-cover"
         autoplay
         muted
         playsinline
       />
+
       <div
-        v-if="connectionState !== 'live'"
-        class="absolute inset-0 flex flex-col items-center justify-center gap-2 px-6 text-center"
+        v-if="connectionState === 'live'"
+        class="absolute inset-x-0 top-0 z-[2] flex items-center justify-between gap-3 p-2.5"
       >
-        <p class="text-lg font-medium text-white/90">{{ statusLabel }}</p>
-        <p class="text-sm text-white/55">
+        <span class="pill pill--live">
+          <span class="dot dot--live" aria-hidden="true" />
+          Live · {{ modeLabel }}
+        </span>
+        <span class="mono max-w-[55%] truncate text-[0.625rem] text-white/60">
+          {{ deviceName || '—' }}
+        </span>
+      </div>
+
+      <div
+        v-else
+        class="absolute inset-0 z-[2] flex flex-col items-center justify-center gap-3 px-6 text-center"
+      >
+        <span class="stage-reticle" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+            <circle cx="12" cy="12" r="3.2" stroke="currentColor" stroke-width="1.5" />
+            <path
+              d="M12 3v4M12 17v4M3 12h4M17 12h4"
+              stroke="currentColor"
+              stroke-width="1.5"
+              stroke-linecap="round"
+            />
+          </svg>
+        </span>
+        <p class="text-[0.95rem] font-medium text-white/85">{{ statusLabel }}</p>
+        <p class="max-w-[34ch] text-xs leading-relaxed text-white/45">
           {{
             deviceId
-              ? `Press Play to start the stream from ${deviceName ?? 'the selected device'}.`
-              : 'Select a device to view the camera feed.'
+              ? `Press play to start the feed from ${deviceName || 'the selected device'}.`
+              : 'No device selected.'
           }}
         </p>
+        <span
+          v-if="connectionState === 'error'"
+          class="pill pill--danger mt-1"
+        >
+          <span class="dot dot--danger" aria-hidden="true" />
+          Stream error
+        </span>
       </div>
+
+      <span v-if="connectionState === 'connecting'" class="scan-line" aria-hidden="true" />
     </div>
 
-    <div
-      v-if="!hideControls"
-      class="flex flex-wrap items-center gap-3 border-t border-[var(--border)]"
-      :class="fill ? 'shrink-0 px-3 py-2' : 'px-5 py-4'"
-    >
+    <div v-if="!hideControls" class="flex flex-wrap items-center gap-1.5 border-t border-[var(--border)] p-2.5">
       <button
         type="button"
-        class="yoda-btn yoda-btn--primary cursor-pointer"
+        class="btn btn--primary btn--sm cursor-pointer"
         :disabled="!canPlay"
         @click="playStream"
       >
-        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-          <path d="M5 5l12 7-12 7V5Z" fill="currentColor" />
+        <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M6 4.5l13 7.5-13 7.5V4.5Z" fill="currentColor" />
         </svg>
         Play
       </button>
       <button
         type="button"
-        class="yoda-btn yoda-btn--outline cursor-pointer"
+        class="btn btn--subtle btn--sm cursor-pointer"
         :disabled="!canStop"
         @click="stopStream"
       >
-        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" aria-hidden="true">
           <rect x="6" y="6" width="12" height="12" rx="1" fill="currentColor" />
         </svg>
         Stop
       </button>
       <button
         type="button"
-        class="yoda-btn yoda-btn--outline cursor-pointer"
+        class="btn btn--ghost btn--sm cursor-pointer"
         :disabled="!canToggleMode"
+        :title="`Switch to ${streamMode === 'webrtc' ? 'HLS' : 'WebRTC'}`"
         @click="toggleStreamMode"
       >
-        {{ modeButtonLabel }}
+        {{ modeLabel }}
       </button>
       <button
         type="button"
-        class="yoda-btn yoda-btn--outline cursor-pointer"
+        class="btn btn--ghost btn--sm cursor-pointer"
         :disabled="!canCapture"
         @click="captureFrame"
       >
-        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-          <path d="M4 7h4l2-2h4l2 2h4v12H4V7Z" stroke="currentColor" stroke-width="1.75" />
-          <circle cx="12" cy="13" r="3" stroke="currentColor" stroke-width="1.75" />
+        <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M4 7h4l2-2h4l2 2h4v12H4V7Z" stroke="currentColor" stroke-width="1.7" />
+          <circle cx="12" cy="13" r="3" stroke="currentColor" stroke-width="1.7" />
         </svg>
-        {{ capturing ? 'Capturing…' : 'Capture Frame' }}
+        {{ capturing ? 'Capturing…' : 'Capture' }}
       </button>
-
-      <span
-        class="ml-auto inline-flex items-center gap-2 text-sm font-semibold"
-        :class="{
-          'text-[var(--signal)]': connectionState === 'live' || connectionState === 'connecting',
-          'text-[var(--danger)]': connectionState === 'error',
-          'text-[var(--muted)]': connectionState === 'idle',
-        }"
-      >
-        <span v-if="connectionState === 'live'" class="stream-live-dot" aria-hidden="true" />
-        {{ statusLabel }}
-      </span>
     </div>
 
-    <p v-if="captureMessage" class="border-t border-[var(--border)] px-5 py-3 text-sm text-[var(--live)]">
+    <p
+      v-if="captureMessage"
+      class="border-t border-[var(--border)] bg-[var(--live-soft)] px-3 py-2 font-mono text-[0.6875rem] text-[var(--live)]"
+    >
       {{ captureMessage }}
     </p>
-    <p v-if="errorMessage" class="border-t border-[var(--border)] px-5 py-3 text-sm text-[var(--danger)]">
+    <p
+      v-if="errorMessage"
+      class="border-t border-[var(--border)] bg-[var(--danger-soft)] px-3 py-2 font-mono text-[0.6875rem] text-[var(--danger)]"
+    >
       {{ errorMessage }}
     </p>
   </section>
 </template>
+
+<style scoped>
+.stage-reticle {
+  display: grid;
+  place-items: center;
+  width: 2.6rem;
+  height: 2.6rem;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: var(--radius);
+  color: rgba(255, 255, 255, 0.5);
+}
+</style>

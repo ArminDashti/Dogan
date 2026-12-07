@@ -23,6 +23,7 @@ const BUCKET_SECONDS = 900
 interface MetricDefinition {
   key: string
   title: string
+  shortTitle?: string
   unit?: string
   min?: number
   max?: number
@@ -47,6 +48,7 @@ const METRICS: MetricDefinition[] = [
   {
     key: 'battery-temperature',
     title: 'Battery temperature',
+    shortTitle: 'Battery °C',
     unit: '°C',
     value: (reading) => reading.batteryTemperatureCelsius,
     valid: (value) => value > 0,
@@ -71,6 +73,7 @@ const METRICS: MetricDefinition[] = [
   {
     key: 'signal-1',
     title: 'Signal SIM 1',
+    shortTitle: 'SIM 1 signal',
     unit: 'dBm',
     min: -120,
     max: -40,
@@ -82,6 +85,7 @@ const METRICS: MetricDefinition[] = [
   {
     key: 'signal-2',
     title: 'Signal SIM 2',
+    shortTitle: 'SIM 2 signal',
     unit: 'dBm',
     min: -120,
     max: -40,
@@ -94,6 +98,7 @@ const METRICS: MetricDefinition[] = [
   {
     key: 'latency',
     title: 'Server–phone latency',
+    shortTitle: 'Latency',
     unit: 'ms',
     value: (reading) => reading.serverPhoneLatencyMs,
     valid: (value) => value > 0,
@@ -114,6 +119,34 @@ const todayKey = computed(() => tehranTodayKey())
 const yesterdayKey = computed(() => tehranYesterdayKey())
 const todayLabel = computed(() => `Today · ${formatTehranDayLabel(todayKey.value)}`)
 const yesterdayLabel = computed(() => `Yesterday · ${formatTehranDayLabel(yesterdayKey.value)}`)
+
+const currentStats = computed(() => {
+  const reading = metrics.value?.current
+  if (!reading) {
+    return []
+  }
+  const asReading: MetricReading = {
+    timestamp: reading.recordedAt,
+    batteryPercent: reading.batteryPercent,
+    batteryTemperatureCelsius: reading.batteryTemperatureCelsius,
+    noiseDb: reading.noiseDb,
+    jolt: reading.jolt,
+    signalStrength: reading.signalStrength,
+    sim1SignalDbm: reading.sim1SignalDbm,
+    sim2SignalDbm: reading.sim2SignalDbm,
+    networkType: reading.networkType,
+    serverPhoneLatencyMs: reading.serverPhoneLatencyMs,
+  }
+  return METRICS.map((definition) => {
+    const raw = definition.value(asReading)
+    const valid = definition.valid(raw)
+    return {
+      key: definition.key,
+      title: definition.shortTitle ?? definition.title,
+      value: valid ? (definition.format ? definition.format(raw) : raw.toFixed(1)) : '—',
+    }
+  })
+})
 
 function splitPoints(definition: MetricDefinition): { today: ChartPoint[]; yesterday: ChartPoint[] } {
   const reading = metrics.value
@@ -195,75 +228,110 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <AppLayout title="Metrics" subtitle="Battery, motion, cabin and network readings for today and yesterday.">
-    <div class="space-y-6">
-      <div class="flex flex-wrap items-end justify-between gap-3">
-        <div class="min-w-0">
-          <p class="page-kicker">Selected device</p>
-          <p class="truncate text-lg font-semibold text-[var(--text)]">
-            {{ loadingDevices ? 'Loading…' : deviceName || 'No device selected' }}
-          </p>
-          <p v-if="lastLoadedAt" class="mt-0.5 font-mono text-xs text-[var(--muted)]">
-            Updated {{ formatTehranDateTime(lastLoadedAt) }}
-          </p>
-        </div>
-        <div class="flex items-center gap-2">
-          <button
-            type="button"
-            class="yoda-btn yoda-btn--outline cursor-pointer"
-            :disabled="loading || !deviceId"
-            @click="loadMetrics"
-          >
-            {{ loading ? 'Refreshing…' : 'Refresh' }}
-          </button>
-        </div>
-      </div>
+  <AppLayout
+    title="Metrics"
+    kicker="operations / 04"
+    subtitle="Battery, motion, cabin and network readings for today and yesterday."
+  >
+    <template #actions>
+      <span class="pill">
+        <span class="dot dot--accent" aria-hidden="true" />
+        {{ loadingDevices ? 'Loading…' : deviceName || 'No device' }}
+      </span>
+      <button
+        type="button"
+        class="btn btn--ghost cursor-pointer"
+        :disabled="loading || !deviceId"
+        @click="loadMetrics"
+      >
+        <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M20 11a8 8 0 1 0-.7 4.3M20 5v6h-6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+        {{ loading ? 'Refreshing…' : 'Refresh' }}
+      </button>
+    </template>
 
+    <div class="page-stack">
       <ErrorAlert v-if="errorMessage" title="Metrics unavailable" :message="errorMessage" />
 
-      <div
-        v-if="!deviceId && !loadingDevices"
-        class="yoda-card border-dashed px-5 py-12 text-center text-[var(--muted)]"
-      >
-        Select a device in Settings to see its metrics.
+      <div v-if="!deviceId && !loadingDevices" class="empty">
+        <span class="empty__mark" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+            <path d="M4 19V5M4 19h16M8 17V11M12 17V7M16 17v-4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+          </svg>
+        </span>
+        <p>Select a device in Settings to see its metrics.</p>
       </div>
 
-      <div v-else-if="loading && !metrics" class="yoda-card px-5 py-12 text-center text-[var(--muted)]">
+      <div v-else-if="loading && !metrics" class="loading-line">
+        <span class="dot dot--accent" aria-hidden="true" />
         Loading metrics…
       </div>
 
-      <div
-        v-else-if="metrics && !hasAnyData"
-        class="yoda-card border-dashed px-5 py-12 text-center text-[var(--muted)]"
-      >
-        No readings for today or yesterday yet.
-      </div>
+      <template v-else-if="metrics">
+        <section class="panel panel--flush">
+          <div class="panel-head">
+            <div class="panel-head__main">
+              <span class="dot dot--live" aria-hidden="true" />
+              <span class="panel-label">Current readings</span>
+              <span class="pill">{{ metrics.current.networkType || 'NET' }}</span>
+            </div>
+            <span class="panel-meta">Logged {{ formatTehranDateTime(metrics.current.recordedAt) }}</span>
+          </div>
+          <div class="current-grid">
+            <div v-for="stat in currentStats" :key="stat.key" class="stat">
+              <p class="stat__label">{{ stat.title }}</p>
+              <p class="stat__value">{{ stat.value }}</p>
+            </div>
+          </div>
+        </section>
 
-      <div v-else class="metric-grid">
-        <MetricChart
-          v-for="chart in chartData"
-          :key="chart.definition.key"
-          :title="chart.definition.title"
-          :unit="chart.definition.unit"
-          :today="chart.today"
-          :yesterday="chart.yesterday"
-          :today-label="todayLabel"
-          :yesterday-label="yesterdayLabel"
-          :min="chart.definition.min"
-          :max="chart.definition.max"
-          :color-by-network="chart.definition.colorByNetwork"
-          :empty-message="chart.definition.emptyMessage"
-          :format-value="chart.definition.format"
-        />
-      </div>
+        <section>
+          <div class="section-label mb-2.5">
+            Today vs yesterday
+            <span v-if="lastLoadedAt" class="faint normal-case tracking-normal">
+              · refreshed {{ formatTehranDateTime(lastLoadedAt) }}
+            </span>
+          </div>
+
+          <div v-if="!hasAnyData" class="empty">
+            <p>No readings for today or yesterday yet.</p>
+          </div>
+
+          <div v-else class="metric-grid">
+            <MetricChart
+              v-for="chart in chartData"
+              :key="chart.definition.key"
+              :title="chart.definition.title"
+              :unit="chart.definition.unit"
+              :today="chart.today"
+              :yesterday="chart.yesterday"
+              :today-label="todayLabel"
+              :yesterday-label="yesterdayLabel"
+              :min="chart.definition.min"
+              :max="chart.definition.max"
+              :color-by-network="chart.definition.colorByNetwork"
+              :empty-message="chart.definition.emptyMessage"
+              :format-value="chart.definition.format"
+            />
+          </div>
+        </section>
+      </template>
     </div>
   </AppLayout>
 </template>
 
 <style scoped>
+.current-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
+  gap: 0.4rem;
+  padding: 0.6rem;
+}
+
 .metric-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(21rem, 1fr));
   gap: 0.75rem;
 }
 </style>

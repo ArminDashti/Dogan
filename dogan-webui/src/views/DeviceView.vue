@@ -37,19 +37,32 @@ const deviceLogs = computed(() =>
   connections.value.filter((entry) => entry.deviceId === selectedDeviceId.value),
 )
 
-function formatBattery(percent: number | undefined, temperature: number | undefined): string {
-  const hasPercent = percent !== undefined && !Number.isNaN(percent)
-  const hasTemperature = temperature !== undefined && !Number.isNaN(temperature)
-  if (!hasPercent && !hasTemperature) {
-    return '—'
-  }
-  if (hasPercent && hasTemperature) {
-    return `${Math.round(percent)}% (${temperature.toFixed(1)}°C)`
-  }
-  if (hasPercent) {
-    return `${Math.round(percent)}%`
-  }
-  return `(${temperature!.toFixed(1)}°C)`
+const onlineCount = computed(
+  () => devices.value.filter((device) => device.status === 'online').length,
+)
+
+function statusClass(status: Device['status'] | undefined): string {
+  if (status === 'online') return 'dot dot--live'
+  if (status === 'offline') return 'dot dot--danger'
+  return 'dot'
+}
+
+function statusLabel(status: Device['status'] | undefined): string {
+  if (status === 'online') return 'Online'
+  if (status === 'offline') return 'Offline'
+  return 'Unknown'
+}
+
+function shortId(id: string): string {
+  return id.length > 12 ? `${id.slice(0, 8)}…` : id
+}
+
+function formatPercent(value: number | undefined): string {
+  return value === undefined || Number.isNaN(value) ? '—' : `${Math.round(value)}%`
+}
+
+function formatTemperature(value: number | undefined): string {
+  return value === undefined || Number.isNaN(value) ? '—' : value.toFixed(1)
 }
 
 function formatLatency(value: number | undefined): string {
@@ -64,14 +77,6 @@ function formatMode(value: string | undefined): string {
     return '—'
   }
   return value.charAt(0).toUpperCase() + value.slice(1)
-}
-
-function formatLastUpdate(value: string | undefined): string {
-  return formatTehranDateTime(value)
-}
-
-function formatLogTime(value: string | undefined): string {
-  return formatTehranDateTime(value)
 }
 
 function dash(value: string | undefined): string {
@@ -134,6 +139,14 @@ async function loadLogs(): Promise<void> {
   }
 }
 
+async function refetch(): Promise<void> {
+  await refreshDevices()
+  await loadLogs()
+  if (selectedDeviceId.value) {
+    await loadLastImage(selectedDeviceId.value)
+  }
+}
+
 async function unpair(device: Device): Promise<void> {
   if (unpairingId.value) {
     return
@@ -177,107 +190,166 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <AppLayout title="Device" subtitle="Details for the device selected in Settings." :scrollable="false">
-    <div class="device-page">
+  <AppLayout
+    title="Device"
+    kicker="operations / 01"
+    subtitle="Select a unit, watch its feed and read the last known field state."
+    :scrollable="false"
+  >
+    <template #actions>
+      <span class="pill">
+        <span class="dot dot--live" aria-hidden="true" />
+        {{ onlineCount }}/{{ devices.length }} online
+      </span>
+      <button type="button" class="btn btn--ghost cursor-pointer" @click="refetch">
+        <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M20 11a8 8 0 1 0-.7 4.3M20 5v6h-6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+        Refresh
+      </button>
+    </template>
+
+    <div class="cockpit">
       <ErrorAlert v-if="errorMessage" title="Device unavailable" :message="errorMessage" />
 
-      <div v-if="loading" class="device-loading yoda-card">
-        <span class="stream-live-dot" aria-hidden="true" />
-        Loading device…
+      <div v-if="loading" class="loading-line">
+        <span class="dot dot--accent" aria-hidden="true" />
+        Loading device registry…
       </div>
 
-      <div v-else-if="devices.length === 0" class="device-empty yoda-card">
+      <div v-else-if="devices.length === 0" class="empty">
+        <span class="empty__mark" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+            <rect x="7" y="2.5" width="10" height="19" rx="2" stroke="currentColor" stroke-width="1.7" />
+            <path d="M10 5.5h4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+          </svg>
+        </span>
         <p>{{ EMPTY_MESSAGE }}</p>
       </div>
 
       <template v-else>
-        <div class="device-table-wrap yoda-card">
-          <table class="device-table">
-            <thead>
-              <tr>
-                <th>Device ID</th>
-                <th>Name</th>
-                <th>OS</th>
-                <th>Mode</th>
-                <th>Location</th>
-                <th>Battery</th>
-                <th>Latency</th>
-                <th>Last update</th>
-                <th>Unpair</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr
-                v-for="device in devices"
-                :key="device.id"
-                :class="{ 'device-table__row--selected': device.id === selectedDeviceId }"
-                @click="selectDevice(device)"
-              >
-                <td class="device-table__mono">{{ device.id }}</td>
-                <td>{{ dash(device.name) }}</td>
-                <td>{{ dash(device.os) }}</td>
-                <td>{{ formatMode(device.mode) }}</td>
-                <td>{{ dash(device.location) }}</td>
-                <td>{{ formatBattery(device.batteryPercent, device.temperatureCelsius) }}</td>
-                <td>{{ formatLatency(device.latencyMs) }}</td>
-                <td class="device-table__nowrap">{{ formatLastUpdate(device.lastUpdate) }}</td>
-                <td>
-                  <button
-                    type="button"
-                    class="device-unpair"
-                    :disabled="unpairingId === device.id"
-                    @click.stop="unpair(device)"
-                  >
-                    Unpair
-                  </button>
-                </td>
-              </tr>
-            </tbody>
-          </table>
+        <div class="device-strip" role="list">
+          <button
+            v-for="device in devices"
+            :key="device.id"
+            type="button"
+            role="listitem"
+            class="device-chip"
+            :class="{ 'is-selected': device.id === selectedDeviceId }"
+            @click="selectDevice(device)"
+          >
+            <span :class="statusClass(device.status)" aria-hidden="true" />
+            <span class="device-chip__name">{{ device.name || 'Unnamed unit' }}</span>
+            <span class="device-chip__id mono">{{ shortId(device.id) }}</span>
+            <span class="device-chip__battery mono">{{ formatPercent(device.batteryPercent) }}</span>
+          </button>
+          <span class="device-strip__meta mono">auto-refresh 5s</span>
         </div>
 
-        <div class="device-stage">
-          <div class="device-squares">
-            <section class="device-square yoda-card" aria-label="Stream">
-              <h2 class="device-square__title">Stream</h2>
-              <div class="device-square__body">
-                <CameraPanel
-                  v-if="selectedDevice"
-                  fill
-                  :device-id="selectedDevice.id"
-                  :device-name="selectedDevice.name"
-                />
+        <div class="cockpit-grid">
+          <section class="panel cockpit-stream">
+            <div class="panel-head">
+              <div class="panel-head__main min-w-0">
+                <span class="dot dot--accent" aria-hidden="true" />
+                <span class="panel-label">Live feed</span>
+                <span class="truncate text-[0.8125rem] text-[var(--text)]">
+                  {{ selectedDevice?.name || 'Selected device' }}
+                </span>
               </div>
-            </section>
+              <button
+                v-if="selectedDevice"
+                type="button"
+                class="btn btn--danger btn--sm cursor-pointer"
+                :disabled="unpairingId === selectedDevice.id"
+                @click="unpair(selectedDevice)"
+              >
+                {{ unpairingId === selectedDevice.id ? 'Unpairing…' : 'Unpair' }}
+              </button>
+            </div>
+            <div class="min-h-0 flex-1 p-2">
+              <CameraPanel
+                v-if="selectedDevice"
+                fill
+                :device-id="selectedDevice.id"
+                :device-name="selectedDevice.name"
+              />
+            </div>
+          </section>
 
-            <section class="device-square yoda-card" aria-label="Last image">
-              <h2 class="device-square__title">Last image</h2>
-              <div class="device-square__body device-square__body--center">
-                <template v-if="lastImage">
-                  <img
-                    class="device-last-image"
-                    :src="lastImage.url"
-                    :alt="`Last camera image for ${selectedDevice?.name ?? selectedDeviceId}`"
-                  />
-                  <p class="device-last-image__time font-mono text-xs text-[var(--muted)]">
-                    {{ formatTehranDateTime(lastImage.capturedAt) }}
+          <div class="cockpit-side">
+            <section class="panel panel--flush">
+              <div class="panel-head">
+                <div class="panel-head__main">
+                  <span class="panel-label">Telemetry</span>
+                </div>
+                <span class="panel-meta">{{ statusLabel(selectedDevice?.status) }}</span>
+              </div>
+              <div class="telemetry-grid">
+                <div class="stat">
+                  <p class="stat__label">Battery</p>
+                  <p class="stat__value">{{ formatPercent(selectedDevice?.batteryPercent) }}</p>
+                </div>
+                <div class="stat">
+                  <p class="stat__label">Temperature</p>
+                  <p class="stat__value">
+                    {{ formatTemperature(selectedDevice?.temperatureCelsius) }}<small>°C</small>
                   </p>
-                </template>
-                <p v-else class="device-square__empty">No image yet</p>
+                </div>
+                <div class="stat">
+                  <p class="stat__label">Latency</p>
+                  <p class="stat__value">{{ formatLatency(selectedDevice?.latencyMs) }}</p>
+                </div>
+                <div class="stat">
+                  <p class="stat__label">Mode</p>
+                  <p class="stat__value !text-[0.95rem]">{{ formatMode(selectedDevice?.mode) }}</p>
+                </div>
+                <div class="stat col-span-2">
+                  <p class="stat__label">Location</p>
+                  <p class="stat__value !text-[0.95rem] truncate">{{ dash(selectedDevice?.location) }}</p>
+                </div>
+                <div class="stat col-span-2">
+                  <p class="stat__label">Last update</p>
+                  <p class="stat__value !text-[0.8rem]">{{ formatTehranDateTime(selectedDevice?.lastUpdate) }}</p>
+                </div>
               </div>
             </section>
 
-            <section class="device-square yoda-card" aria-label="Logs">
-              <h2 class="device-square__title">Logs</h2>
-              <div class="device-square__body">
-                <ul v-if="deviceLogs.length > 0" class="device-logs">
-                  <li v-for="entry in deviceLogs" :key="entry.id">
-                    <span class="device-table__mono">{{ formatLogTime(entry.connectedAt) }}</span>
-                    {{ entry.status }} · {{ entry.role }}
-                  </li>
-                </ul>
-                <p v-else class="device-square__empty">No logs yet</p>
+            <section class="panel panel--flush flex min-h-0 flex-col">
+              <div class="panel-head">
+                <div class="panel-head__main">
+                  <span class="panel-label">Last capture</span>
+                </div>
+                <span v-if="lastImage" class="panel-meta">{{ formatTehranDateTime(lastImage.capturedAt) }}</span>
               </div>
+              <div class="capture-body">
+                <img
+                  v-if="lastImage"
+                  class="capture-image"
+                  :src="lastImage.url"
+                  :alt="`Last camera image for ${selectedDevice?.name ?? selectedDeviceId}`"
+                />
+                <p v-else class="p-4 text-center text-xs text-[var(--muted)]">No image received yet</p>
+              </div>
+            </section>
+
+            <section class="panel panel--flush flex min-h-0 flex-col">
+              <div class="panel-head">
+                <div class="panel-head__main">
+                  <span class="panel-label">Session events</span>
+                </div>
+                <span class="panel-meta">{{ deviceLogs.length }}</span>
+              </div>
+              <ul v-if="deviceLogs.length > 0" class="event-list">
+                <li v-for="entry in deviceLogs" :key="entry.id" class="event-row">
+                  <span class="event-row__time mono">{{ formatTehranDateTime(entry.connectedAt) }}</span>
+                  <span class="event-row__status">
+                    <span class="dot" :class="{ 'dot--live': entry.status === 'connected' }" aria-hidden="true" />
+                    {{ entry.status }}
+                  </span>
+                  <span class="event-row__role mono">{{ entry.role }}</span>
+                </li>
+              </ul>
+              <p v-else class="p-4 text-center text-xs text-[var(--muted)]">No session events yet</p>
             </section>
           </div>
         </div>
@@ -287,163 +359,180 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
-.device-page {
+.cockpit {
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
   height: 100%;
   min-height: 0;
-  overflow: hidden;
+  overflow-y: auto;
+  padding-bottom: 0.25rem;
 }
 
-.device-loading,
-.device-empty {
-  padding: 2rem 1.25rem;
-  text-align: center;
-  color: var(--muted);
-  font-size: 0.9375rem;
+.device-strip {
+  display: flex;
+  align-items: stretch;
+  gap: 0.4rem;
+  overflow-x: auto;
+  padding-bottom: 0.15rem;
 }
 
-.device-loading {
+.device-chip {
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 0.65rem;
-}
-
-.device-table-wrap {
-  flex: 0 1 auto;
-  max-height: 38%;
-  overflow: hidden;
-}
-
-.device-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 0.8125rem;
-}
-
-.device-table th,
-.device-table td {
-  padding: 0.45rem 0.6rem;
-  text-align: left;
-  border-bottom: 1px solid var(--border);
-  vertical-align: middle;
-}
-
-.device-table th {
-  font-size: 0.75rem;
-  font-weight: 650;
-  color: var(--muted);
-}
-
-.device-table tbody tr {
-  cursor: pointer;
-}
-
-.device-table__row--selected {
-  background: color-mix(in srgb, var(--accent, #3b82f6) 14%, transparent);
-}
-
-.device-table__mono {
-  font-family: var(--font-mono);
-  font-size: 0.75rem;
-  word-break: break-all;
-}
-
-.device-table__nowrap {
-  white-space: nowrap;
-}
-
-.device-unpair {
-  padding: 0.25rem 0.55rem;
-  border-radius: var(--radius-sm);
+  gap: 0.5rem;
+  flex-shrink: 0;
+  padding: 0.5rem 0.7rem;
   border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--text);
-  font-size: 0.75rem;
+  border-radius: var(--radius);
+  background: var(--surface-inset);
+  color: var(--muted);
+  font-family: var(--font-sans);
+  font-size: 0.78rem;
   cursor: pointer;
+  transition:
+    border-color 0.16s ease,
+    background 0.16s ease,
+    color 0.16s ease;
 }
 
-.device-unpair:disabled {
-  opacity: 0.6;
-  cursor: default;
+.device-chip:hover {
+  border-color: var(--border-strong);
+  color: var(--text);
 }
 
-.device-stage {
-  flex: 1 1 auto;
-  min-height: 0;
-  container-type: size;
+.device-chip.is-selected {
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+  color: var(--text);
 }
 
-.device-squares {
+.device-chip__name {
+  font-weight: 500;
+}
+
+.device-chip__id {
+  font-size: 0.625rem;
+  color: var(--faint);
+}
+
+.device-chip__battery {
+  font-size: 0.625rem;
+  padding-left: 0.45rem;
+  border-left: 1px solid var(--border);
+  color: var(--muted);
+}
+
+.device-strip__meta {
+  margin-left: auto;
+  align-self: center;
+  flex-shrink: 0;
+  padding-left: 0.5rem;
+  font-size: 0.5625rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+
+.cockpit-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1.85fr) minmax(19rem, 1fr);
   gap: 0.75rem;
-  width: min(100cqw, calc(300cqh + 1.5rem));
-  margin-inline: auto;
-}
-
-.device-square {
-  aspect-ratio: 1;
-  min-width: 0;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-}
-
-.device-square__title {
-  margin: 0;
-  padding: 0.45rem 0.7rem;
-  font-size: 0.8125rem;
-  font-weight: 650;
-  border-bottom: 1px solid var(--border);
-}
-
-.device-square__body {
   flex: 1;
   min-height: 0;
-  overflow: hidden;
 }
 
-.device-square__body--center {
+.cockpit-stream {
   display: flex;
   flex-direction: column;
+  min-height: 0;
+}
+
+.cockpit-side {
+  display: grid;
+  grid-template-rows: auto minmax(7rem, 1fr) minmax(6rem, 0.85fr);
+  gap: 0.75rem;
+  min-height: 0;
+}
+
+.telemetry-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.4rem;
+  padding: 0.6rem;
+}
+
+.capture-body {
+  display: flex;
   align-items: center;
   justify-content: center;
-  gap: 0.35rem;
+  min-height: 0;
+  flex: 1;
+  overflow: hidden;
+  background: var(--surface-inset);
 }
 
-.device-last-image {
+.capture-image {
   width: 100%;
-  flex: 1;
+  height: 100%;
   min-height: 0;
   object-fit: contain;
 }
 
-.device-last-image__time {
+.event-list {
   margin: 0;
-  padding: 0 0.5rem 0.35rem;
-  text-align: center;
-}
-
-.device-square__empty {
-  margin: 0;
-  padding: 0.75rem;
-  color: var(--muted);
-  font-size: 0.8125rem;
-  text-align: center;
-}
-
-.device-logs {
-  margin: 0;
-  padding: 0.45rem 0.7rem;
+  padding: 0;
   list-style: none;
-  font-size: 0.75rem;
+  min-height: 0;
+  overflow-y: auto;
 }
 
-.device-logs li {
-  padding: 0.2rem 0;
+.event-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.42rem 0.85rem;
   border-bottom: 1px solid var(--border);
+  font-size: 0.6875rem;
+}
+
+.event-row:last-child {
+  border-bottom: none;
+}
+
+.event-row__time {
+  color: var(--faint);
+  font-size: 0.625rem;
+  flex-shrink: 0;
+}
+
+.event-row__status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--muted);
+  text-transform: capitalize;
+}
+
+.event-row__role {
+  margin-left: auto;
+  color: var(--faint);
+  font-size: 0.5625rem;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+}
+
+@media (max-width: 1180px) {
+  .cockpit-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .cockpit-stream {
+    min-height: 52vh;
+  }
+
+  .cockpit-side {
+    grid-template-rows: auto minmax(10rem, 1fr) minmax(9rem, 1fr);
+  }
 }
 </style>

@@ -40,9 +40,16 @@ function closeLightbox(): void {
   lightboxImage.value = null
 }
 
+function onKeydown(event: KeyboardEvent): void {
+  if (event.key === 'Escape') {
+    closeLightbox()
+  }
+}
+
 onMounted(async () => {
   loading.value = true
   errorMessage.value = null
+  window.addEventListener('keydown', onKeydown)
 
   try {
     images.value = await fetchImages()
@@ -54,25 +61,43 @@ onMounted(async () => {
 })
 
 onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onKeydown)
   revokeGalleryObjectUrls(images.value)
   closeLightbox()
 })
 </script>
 
 <template>
-  <AppLayout title="Image Gallery" subtitle="Captures from today. Older photos are removed automatically.">
-    <div class="space-y-6">
+  <AppLayout
+    title="Gallery"
+    kicker="operations / 03"
+    subtitle="Captures from today. Older photos are removed automatically."
+  >
+    <template #actions>
+      <span class="pill">
+        <span class="dot dot--accent" aria-hidden="true" />
+        {{ images.length }} captures
+      </span>
+    </template>
+
+    <div class="page-stack">
       <ErrorAlert v-if="errorMessage" title="Gallery unavailable" :message="errorMessage" />
 
-      <div v-if="loading" class="yoda-card px-5 py-12 text-center text-[var(--muted)]">
-        Loading images…
+      <div v-if="loading" class="loading-line">
+        <span class="dot dot--accent" aria-hidden="true" />
+        Loading captures…
       </div>
 
-      <div
-        v-else-if="images.length === 0"
-        class="yoda-card border-dashed px-5 py-12 text-center text-[var(--muted)]"
-      >
-        No captures today yet. Photos from your device appear here as they arrive.
+      <div v-else-if="images.length === 0" class="empty">
+        <span class="empty__mark" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+            <rect x="3" y="5" width="18" height="14" rx="2" stroke="currentColor" stroke-width="1.7" />
+            <circle cx="8.5" cy="10" r="1.5" fill="currentColor" />
+            <path d="M21 16l-5-5L8 19" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+          </svg>
+        </span>
+        <p class="font-medium text-[var(--text)]">No captures today</p>
+        <p class="max-w-[42ch]">Photos from your device appear here as they arrive.</p>
       </div>
 
       <div v-else class="gallery-grid">
@@ -80,7 +105,7 @@ onBeforeUnmount(() => {
           v-for="image in images"
           :key="image.id"
           type="button"
-          class="gallery-thumb-button"
+          class="gallery-tile"
           :title="`${image.caption ?? 'Untitled capture'} — ${formatTehranDateTime(image.capturedAt)}`"
           :aria-label="`Open ${image.caption ?? 'captured image'} captured ${formatTehranDateTime(image.capturedAt)}`"
           @click="openLightbox(image)"
@@ -88,108 +113,42 @@ onBeforeUnmount(() => {
           <img
             :src="image.thumbnailUrl ?? image.url"
             :alt="image.caption ?? 'Captured image'"
-            class="gallery-thumb"
             loading="lazy"
           />
+          <span class="gallery-tile__meta">
+            <span>{{ formatTehranDateTime(image.capturedAt).split(' ')[1] ?? '' }}</span>
+            <span class="text-white/55">{{ image.caption || 'Frame' }}</span>
+          </span>
         </button>
       </div>
     </div>
 
-    <div v-if="lightboxImage" class="gallery-lightbox" role="dialog" aria-modal="true" @click.self="closeLightbox">
-      <div class="gallery-lightbox__panel yoda-card">
-        <button type="button" class="gallery-lightbox__close" @click="closeLightbox">Close</button>
-        <p class="gallery-lightbox__meta font-mono text-xs text-[var(--muted)]">
-          {{ formatTehranDateTime(lightboxImage.capturedAt) }}
-        </p>
-        <div v-if="lightboxLoading" class="gallery-lightbox__loading">Loading full image…</div>
-        <img
-          v-else-if="lightboxFullUrl"
-          :src="lightboxFullUrl"
-          :alt="lightboxImage.caption ?? 'Captured image'"
-          class="gallery-lightbox__image"
-        />
+    <div v-if="lightboxImage" class="lightbox" role="dialog" aria-modal="true" aria-label="Image preview" @click.self="closeLightbox">
+      <div class="lightbox__panel reveal">
+        <div class="lightbox__bar">
+          <div class="flex min-w-0 items-center gap-3">
+            <span class="panel-label">Capture</span>
+            <span class="mono truncate text-[0.6875rem] text-[var(--muted)]">
+              {{ formatTehranDateTime(lightboxImage.capturedAt) }}
+            </span>
+          </div>
+          <button type="button" class="btn btn--ghost btn--sm cursor-pointer" @click="closeLightbox">
+            <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+            </svg>
+            Close
+          </button>
+        </div>
+        <div class="lightbox__body">
+          <div v-if="lightboxLoading" class="loading-line">Loading full image…</div>
+          <img
+            v-else-if="lightboxFullUrl"
+            :src="lightboxFullUrl"
+            :alt="lightboxImage.caption ?? 'Captured image'"
+            class="lightbox__image"
+          />
+        </div>
       </div>
     </div>
   </AppLayout>
 </template>
-
-<style scoped>
-.gallery-grid {
-  --gallery-thumb-size: 88px;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, var(--gallery-thumb-size));
-  gap: 0.375rem;
-  justify-content: start;
-  align-content: start;
-}
-
-.gallery-thumb-button {
-  display: block;
-  width: var(--gallery-thumb-size);
-  height: var(--gallery-thumb-size);
-  padding: 0;
-  overflow: hidden;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--surface-raised);
-  cursor: zoom-in;
-}
-
-.gallery-thumb {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.gallery-lightbox {
-  position: fixed;
-  inset: 0;
-  z-index: 60;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 1.5rem;
-  background: color-mix(in srgb, #020617 72%, transparent);
-}
-
-.gallery-lightbox__panel {
-  position: relative;
-  max-width: min(96vw, 1100px);
-  max-height: 92vh;
-  width: 100%;
-  padding: 0.75rem;
-  overflow: auto;
-}
-
-.gallery-lightbox__close {
-  position: absolute;
-  top: 0.5rem;
-  right: 0.5rem;
-  z-index: 1;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  padding: 0.25rem 0.6rem;
-  background: var(--surface);
-  font-size: 0.75rem;
-  cursor: pointer;
-}
-
-.gallery-lightbox__meta {
-  margin: 0 0 0.5rem;
-}
-
-.gallery-lightbox__loading {
-  padding: 3rem 1rem;
-  text-align: center;
-  color: var(--muted);
-}
-
-.gallery-lightbox__image {
-  display: block;
-  width: 100%;
-  height: auto;
-  max-height: calc(92vh - 3rem);
-  object-fit: contain;
-}
-</style>
