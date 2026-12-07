@@ -16,21 +16,21 @@ const props = defineProps<{
   formatValue?: (value: number) => string
 }>()
 
-const WIDTH = 360
-const HEIGHT = 150
-const PAD_LEFT = 38
-const PAD_RIGHT = 8
-const PAD_TOP = 10
+const WIDTH = 380
+const HEIGHT = 158
+const PAD_LEFT = 40
+const PAD_RIGHT = 10
+const PAD_TOP = 12
 const PAD_BOTTOM = 24
 const PLOT_WIDTH = WIDTH - PAD_LEFT - PAD_RIGHT
 const PLOT_HEIGHT = HEIGHT - PAD_TOP - PAD_BOTTOM
 
 const NETWORK_COLORS: Record<string, string> = {
-  '2G': '#f59e0b',
-  '3G': '#38bdf8',
-  '4G': '#22c55e',
-  '5G': '#a855f7',
-  unknown: '#64748b',
+  '2G': '#ffb020',
+  '3G': '#7dd3fc',
+  '4G': '#5be08f',
+  '5G': '#c8f24e',
+  unknown: '#66736a',
 }
 
 function generationOf(networkType?: string): string {
@@ -110,6 +110,17 @@ function seriesPath(points: ChartPoint[]): string {
     .join(' ')
 }
 
+function seriesArea(points: ChartPoint[]): string {
+  if (points.length < 2) {
+    return ''
+  }
+  const sorted = [...points].sort((a, b) => a.hour - b.hour)
+  const first = sorted[0]
+  const last = sorted[sorted.length - 1]
+  const floor = PAD_TOP + PLOT_HEIGHT
+  return `${seriesPath(sorted)} L${valueToX(last.hour).toFixed(1)},${floor} L${valueToX(first.hour).toFixed(1)},${floor} Z`
+}
+
 function segments(points: ChartPoint[]): { x1: number; y1: number; x2: number; y2: number; color: string }[] {
   const sorted = [...points].sort((a, b) => a.hour - b.hour)
   const result: { x1: number; y1: number; x2: number; y2: number; color: string }[] = []
@@ -137,13 +148,13 @@ const latestTodayValue = computed(() => {
 </script>
 
 <template>
-  <article class="metric-card yoda-card">
+  <article class="panel metric-card">
     <header class="metric-card__head">
       <div class="min-w-0">
-        <h2 class="metric-card__title">{{ title }}</h2>
+        <p class="panel-label">{{ title }}</p>
         <p v-if="unit" class="metric-card__unit">{{ unit }}</p>
       </div>
-      <span v-if="latestTodayValue !== null" class="metric-card__latest font-mono">
+      <span v-if="latestTodayValue !== null" class="metric-card__latest mono">
         {{ formatValue(latestTodayValue) }}
       </span>
     </header>
@@ -213,7 +224,7 @@ const latestTodayValue = computed(() => {
           :y2="segment.y2"
           :stroke="segment.color"
           class="metric-chart__line"
-          stroke-opacity="0.4"
+          stroke-opacity="0.32"
         />
         <line
           v-for="(segment, index) in segments(today)"
@@ -228,6 +239,7 @@ const latestTodayValue = computed(() => {
       </template>
       <template v-else>
         <path :d="seriesPath(yesterday)" class="metric-chart__line metric-chart__line--yesterday" />
+        <path :d="seriesArea(today)" class="metric-chart__area" />
         <path :d="seriesPath(today)" class="metric-chart__line metric-chart__line--today" />
       </template>
 
@@ -237,16 +249,16 @@ const latestTodayValue = computed(() => {
           :key="`yesterday-dot-${index}`"
           :cx="valueToX(point.hour)"
           :cy="valueToY(point.value)"
-          r="1.6"
+          r="1.7"
           :fill="networkColor(point.networkType)"
-          fill-opacity="0.45"
+          fill-opacity="0.42"
         />
         <circle
           v-for="(point, index) in today"
           :key="`today-dot-${index}`"
           :cx="valueToX(point.hour)"
           :cy="valueToY(point.value)"
-          r="1.6"
+          r="1.7"
           :fill="networkColor(point.networkType)"
         />
       </template>
@@ -258,42 +270,41 @@ const latestTodayValue = computed(() => {
 .metric-card {
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
-  padding: 0.9rem 1rem 1rem;
+  gap: 0.45rem;
+  padding: 0.85rem 0.9rem 0.9rem;
 }
 
 .metric-card__head {
   display: flex;
-  align-items: baseline;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 0.75rem;
 }
 
-.metric-card__title {
-  margin: 0;
-  font-size: 0.875rem;
-  font-weight: 650;
-  color: var(--text);
-}
-
 .metric-card__unit {
-  margin: 0.1rem 0 0;
-  font-size: 0.6875rem;
-  color: var(--muted);
+  margin: 0.15rem 0 0;
+  font-family: var(--font-mono);
+  font-size: 0.625rem;
+  color: var(--faint);
 }
 
 .metric-card__latest {
-  font-size: 0.9375rem;
-  font-weight: 650;
+  font-size: 1.05rem;
+  font-weight: 600;
   color: var(--text);
+  letter-spacing: -0.02em;
+  line-height: 1;
 }
 
 .metric-card__legend {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem 0.75rem;
-  font-size: 0.6875rem;
-  color: var(--muted);
+  gap: 0.4rem 0.7rem;
+  font-family: var(--font-mono);
+  font-size: 0.5625rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--faint);
 }
 
 .metric-legend-item {
@@ -303,9 +314,9 @@ const latestTodayValue = computed(() => {
 }
 
 .metric-legend-swatch {
-  width: 0.6rem;
-  height: 0.6rem;
-  border-radius: 2px;
+  width: 0.55rem;
+  height: 2px;
+  border-radius: 1px;
   background: var(--muted);
 }
 
@@ -314,40 +325,44 @@ const latestTodayValue = computed(() => {
 }
 
 .metric-legend-swatch--yesterday {
-  background: color-mix(in srgb, var(--muted) 55%, transparent);
+  background: color-mix(in srgb, var(--muted) 50%, transparent);
 }
 
 .metric-card__empty {
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 110px;
+  min-height: 124px;
+  margin-top: 0.2rem;
   border: 1px dashed var(--border);
   border-radius: var(--radius-sm);
-  color: var(--muted);
+  color: var(--faint);
   font-size: 0.75rem;
+  text-align: center;
+  padding: 0 1rem;
 }
 
 .metric-chart {
   width: 100%;
   height: auto;
+  margin-top: 0.15rem;
 }
 
 .metric-chart__grid {
   stroke: var(--border);
   stroke-width: 1;
-  stroke-dasharray: 3 4;
+  stroke-dasharray: 2 5;
 }
 
 .metric-chart__axis-label {
-  fill: var(--muted);
-  font-size: 8px;
+  fill: var(--faint);
+  font-size: 7.5px;
   font-family: var(--font-mono);
 }
 
 .metric-chart__line {
   fill: none;
-  stroke-width: 1.8;
+  stroke-width: 1.7;
   stroke-linejoin: round;
   stroke-linecap: round;
 }
@@ -357,7 +372,13 @@ const latestTodayValue = computed(() => {
 }
 
 .metric-chart__line--yesterday {
-  stroke: color-mix(in srgb, var(--muted) 60%, transparent);
+  stroke: color-mix(in srgb, var(--muted) 55%, transparent);
   stroke-dasharray: 4 3;
+  stroke-width: 1.3;
+}
+
+.metric-chart__area {
+  fill: color-mix(in srgb, var(--accent) 9%, transparent);
+  stroke: none;
 }
 </style>

@@ -36,62 +36,130 @@ async function handleSubmit(): Promise<void> {
 </script>
 
 <template>
-  <div class="login-shell">
-    <div class="login-panel reveal">
-      <div class="mb-8">
-        <div class="flex items-center gap-3">
-          <span class="brand-mark" aria-hidden="true">P</span>
-          <div>
-            <p class="page-kicker">Dogan</p>
-            <p class="text-lg font-semibold tracking-tight text-[var(--text)]">Control Center</p>
+  <div class="login">
+    <section class="login__brand">
+      <div class="flex flex-col gap-10">
+        <div class="rail-brand">
+          <span class="rail-brand__mark" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+              <circle cx="12" cy="12" r="7.2" stroke="currentColor" stroke-width="1.6" />
+              <circle cx="12" cy="12" r="2.6" stroke="currentColor" stroke-width="1.6" />
+              <path
+                d="M12 2.2v3M12 18.8v3M2.2 12h3M18.8 12h3"
+                stroke="currentColor"
+                stroke-width="1.6"
+                stroke-linecap="round"
+              />
+            </svg>
+          </span>
+          <div class="rail-brand__text">
+            <p class="rail-brand__wordmark">Dogan</p>
+            <p class="rail-brand__sub">Field console</p>
           </div>
         </div>
-        <h1 class="mt-6 text-3xl font-semibold tracking-tight text-[var(--text)]">Sign in</h1>
-        <p class="mt-2 text-sm text-[var(--muted)]">
-          Access devices, streams, and field telemetry.
-        </p>
+
+        <div>
+          <p class="kicker">
+            <span class="dot dot--accent" aria-hidden="true" />
+            Remote operations
+          </p>
+          <h1 class="login__display mt-4">
+            Field visibility,<br />
+            one console.
+          </h1>
+          <p class="login__quote">
+            Live camera, telemetry, captures and session audit for every Dogan edge device on the
+            network.
+          </p>
+        </div>
+
+        <div class="hazard-rule" />
       </div>
 
-      <form class="yoda-card space-y-4 p-6 sm:p-7" @submit.prevent="handleSubmit">
-        <ErrorAlert v-if="errorMessage" title="Sign in failed" :message="errorMessage" />
+      <dl class="login__spec">
+        <div>
+          <dt>Sections</dt>
+          <dd>06</dd>
+        </div>
+        <div>
+          <dt>Protocol</dt>
+          <dd>WHEP · HLS</dd>
+        </div>
+        <div>
+          <dt>Region</dt>
+          <dd>TEHRAN</dd>
+        </div>
+      </dl>
+    </section>
 
-        <label class="block">
-          <span class="mb-1.5 block text-sm font-medium text-[var(--text)]">Email or username</span>
-          <input
-            v-model="email"
-            type="text"
-            autocomplete="username"
-            required
-            class="yoda-input"
-            placeholder="admin@dogan.local"
-          />
-        </label>
+    <section class="login__form-side">
+      <div class="login__panel reveal">
+        <div class="mb-7 flex items-center gap-2.5 sm:hidden">
+          <span class="rail-brand__mark" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+              <circle cx="12" cy="12" r="7.2" stroke="currentColor" stroke-width="1.6" />
+              <circle cx="12" cy="12" r="2.6" stroke="currentColor" stroke-width="1.6" />
+            </svg>
+          </span>
+          <span class="rail-brand__wordmark">Dogan</span>
+        </div>
 
-        <label class="block">
-          <span class="mb-1.5 block text-sm font-medium text-[var(--text)]">Password</span>
-          <input
-            v-model="password"
-            type="password"
-            autocomplete="current-password"
-            required
-            class="yoda-input"
-            placeholder="••••••••"
-          />
-        </label>
+        <p class="kicker">Access</p>
+        <h2 class="mt-2 text-[1.65rem] font-semibold leading-tight tracking-[-0.02em] text-[var(--text)]">
+          Operator sign-in
+        </h2>
+        <p class="mt-1.5 text-sm text-[var(--muted)]">
+          Authenticate to reach devices, streams and telemetry.
+        </p>
 
-        <button
-          type="submit"
-          class="yoda-btn yoda-btn--primary w-full cursor-pointer"
-          :disabled="authStore.loading"
-        >
-          <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4" stroke="currentColor" stroke-width="1.75" />
-            <path d="M10 17l5-5-5-5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" />
-            <path d="M15 12H3" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" />
-          </svg>
-          {{ authStore.loading ? 'Signing in…' : 'Sign in' }}
-        </button>
-      </form>
-    </div>
+        <form class="mt-7 space-y-4" @submit.prevent="handleSubmit">
+          <ErrorAlert v-if="errorMessage" title="Sign in failed" :message="errorMessage" />
+
+          <label class="field">
+            <span class="field-label">Email or username</span>
+            <input
+              v-model="email"
+              type="text"
+              autocomplete="username"
+              required
+              class="input"
+              placeholder="admin@dogan.local"
+            />
+          </label>
+
+          <label class="field">
+            <span class="field-label">Password</span>
+            <input
+              v-model="password"
+              type="password"
+              autocomplete="current-password"
+              required
+              class="input"
+              placeholder="••••••••"
+            />
+          </label>
+
+          <button
+            type="submit"
+            class="btn btn--primary w-full cursor-pointer"
+            :disabled="authStore.loading"
+          >
+            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4" stroke="currentColor" stroke-width="1.8" />
+              <path d="M10 17l5-5-5-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+              <path d="M15 12H3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+            </svg>
+            {{ authStore.loading ? 'Signing in…' : 'Enter console' }}
+          </button>
+        </form>
+
+        <div class="mt-7 flex items-center gap-2 border-t border-[var(--border)] pt-4">
+          <span class="dot dot--live" aria-hidden="true" />
+          <p class="font-mono text-[0.5625rem] uppercase tracking-[0.14em] text-[var(--faint)]">
+            Session secured · token stored on this device
+          </p>
+        </div>
+      </div>
+    </section>
   </div>
 </template>

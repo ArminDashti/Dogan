@@ -29,9 +29,10 @@ interface IntervalField {
   help?: string
 }
 
-const intervalGroups: { title: string; fields: IntervalField[] }[] = [
+const intervalGroups: { title: string; code: string; fields: IntervalField[] }[] = [
   {
     title: 'Camera & location',
+    code: 'A',
     fields: [
       { key: 'imageIntervalSec', label: 'Camera image', help: 'How often the phone POSTs a frame.' },
       { key: 'gpsIntervalSec', label: 'GPS', help: 'How often the phone updates GPS.' },
@@ -39,6 +40,7 @@ const intervalGroups: { title: string; fields: IntervalField[] }[] = [
   },
   {
     title: 'Power & thermal',
+    code: 'B',
     fields: [
       { key: 'batteryIntervalSec', label: 'Battery level', help: 'How often the phone reports charge.' },
       { key: 'temperatureIntervalSec', label: 'Battery temperature', help: 'How often the phone reports temperature.' },
@@ -46,6 +48,7 @@ const intervalGroups: { title: string; fields: IntervalField[] }[] = [
   },
   {
     title: 'Motion & cabin',
+    code: 'C',
     fields: [
       { key: 'noiseIntervalSec', label: 'Noise', help: 'How often the phone updates cabin noise.' },
       { key: 'joltIntervalSec', label: 'Jolt', help: 'How often the phone reports smoothed motion (m/s²).' },
@@ -53,6 +56,7 @@ const intervalGroups: { title: string; fields: IntervalField[] }[] = [
   },
   {
     title: 'Network',
+    code: 'D',
     fields: [
       { key: 'networkTypeIntervalSec', label: 'Network type', help: 'How often the phone updates the network generation.' },
       { key: 'sim1SignalIntervalSec', label: 'SIM 1 signal', help: 'How often the phone samples SIM 1.' },
@@ -108,181 +112,186 @@ onMounted(() => {
 </script>
 
 <template>
-  <AppLayout title="Settings" subtitle="One device selection, display, alerts and sensor timing.">
-    <div class="settings-panel">
-      <ErrorAlert v-if="errorMessage" title="Settings error" :message="errorMessage" />
+  <AppLayout
+    title="Settings"
+    kicker="operations / 06"
+    subtitle="Device selection, display, alerts and sensor timing."
+  >
+    <template #actions>
+      <button
+        type="button"
+        class="btn btn--primary cursor-pointer"
+        :disabled="saving || loading"
+        @click="handleSave"
+      >
+        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z" stroke="currentColor" stroke-width="1.7" />
+          <path d="M17 21v-8H7v8" stroke="currentColor" stroke-width="1.7" />
+          <path d="M7 3v5h8" stroke="currentColor" stroke-width="1.7" />
+        </svg>
+        {{ saving ? 'Saving…' : 'Save settings' }}
+      </button>
+    </template>
 
-      <div v-if="successMessage" class="alert-success" role="status">
-        {{ successMessage }}
+    <div class="page-stack">
+      <ErrorAlert v-if="errorMessage" title="Settings error" :message="errorMessage" />
+      <div v-if="successMessage" class="alert alert--success" role="status">
+        <span class="dot dot--live mt-1.5" aria-hidden="true" />
+        <p>{{ successMessage }}</p>
       </div>
 
-      <div v-if="loading" class="yoda-card px-5 py-12 text-center text-[var(--muted)]">
+      <div v-if="loading" class="loading-line">
+        <span class="dot dot--accent" aria-hidden="true" />
         Loading settings…
       </div>
 
-      <form v-else class="settings-form" @submit.prevent="handleSave">
-        <section>
-          <h2 class="settings-section-title">Device</h2>
-          <div class="settings-card">
-            <div class="settings-row settings-row--stacked">
-              <div>
-                <p class="settings-row-label">Selected device</p>
-                <p class="settings-row-help">
-                  Used by Device, Stream, Gallery and Metrics. Picking a row on Device changes it too.
-                </p>
-              </div>
-              <div class="settings-row-control">
-                <select v-model="form.defaultDeviceId" class="yoda-select">
-                  <option :value="undefined">Automatic (first online device)</option>
-                  <option v-for="device in devices" :key="device.id" :value="device.id">
-                    {{ device.name || device.id }}{{ device.status ? ` · ${device.status}` : '' }}
-                  </option>
-                </select>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <section>
-          <h2 class="settings-section-title">Display</h2>
-          <div class="settings-card">
-            <div class="settings-row">
-              <div>
-                <p class="settings-row-label">Temperature unit</p>
-                <p class="settings-row-help">Celsius or Fahrenheit in readings and charts.</p>
-              </div>
-              <div class="settings-row-control">
-                <select v-model="form.temperatureUnit" class="yoda-select">
-                  <option value="celsius">Celsius</option>
-                  <option value="fahrenheit">Fahrenheit</option>
-                </select>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <section>
-          <h2 class="settings-section-title">Alerts</h2>
-          <div class="settings-card">
-            <div class="settings-row">
-              <div>
-                <p class="settings-row-label">Enable alerts</p>
-                <p class="settings-row-help">Receive alerts when noise crosses your threshold.</p>
-              </div>
-              <div class="settings-row-control">
-                <input
-                  v-model="form.notificationsEnabled"
-                  type="checkbox"
-                  class="settings-switch"
-                  aria-label="Enable notifications"
-                />
-              </div>
-            </div>
-
-            <div class="settings-row">
-              <div>
-                <p class="settings-row-label">Noise alert threshold</p>
-                <p class="settings-row-help">Trigger notifications above this cabin level (dB).</p>
-              </div>
-              <div class="settings-row-control">
-                <input
-                  v-model.number="form.noiseAlertThresholdDb"
-                  type="number"
-                  min="0"
-                  max="140"
-                  step="1"
-                  class="yoda-input"
-                />
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <section>
-          <h2 class="settings-section-title">Sensor intervals</h2>
-          <p class="settings-section-hint">Seconds between phone updates for each sensor.</p>
-
-          <div class="settings-groups">
-            <div v-for="group in intervalGroups" :key="group.title" class="settings-card">
-              <p class="settings-group-title">{{ group.title }}</p>
-              <div v-for="field in group.fields" :key="field.key" class="settings-row">
-                <div class="min-w-0">
-                  <p class="settings-row-label">{{ field.label }}</p>
-                  <p v-if="field.help" class="settings-row-help">{{ field.help }}</p>
+      <div v-else class="settings-layout">
+        <form class="page-stack" @submit.prevent="handleSave">
+          <section id="device">
+            <div class="section-label mb-2">01 / Device</div>
+            <div class="panel panel--flush">
+              <div class="settings-row settings-row--stacked">
+                <div>
+                  <p class="settings-row__label">Selected device</p>
+                  <p class="settings-row__help">
+                    Used by Device, Stream, Gallery and Metrics. Picking a row on Device changes it
+                    too.
+                  </p>
                 </div>
-                <div class="settings-row-control">
+                <div class="settings-row__control">
+                  <select v-model="form.defaultDeviceId" class="select">
+                    <option :value="undefined">Automatic — first online device</option>
+                    <option v-for="device in devices" :key="device.id" :value="device.id">
+                      {{ device.name || device.id }}{{ device.status ? ` · ${device.status}` : '' }}
+                    </option>
+                  </select>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section id="display">
+            <div class="section-label mb-2">02 / Display</div>
+            <div class="panel panel--flush">
+              <div class="settings-row">
+                <div>
+                  <p class="settings-row__label">Temperature unit</p>
+                  <p class="settings-row__help">Celsius or Fahrenheit in readings and charts.</p>
+                </div>
+                <div class="settings-row__control">
+                  <select v-model="form.temperatureUnit" class="select">
+                    <option value="celsius">Celsius</option>
+                    <option value="fahrenheit">Fahrenheit</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section id="alerts">
+            <div class="section-label mb-2">03 / Alerts</div>
+            <div class="panel panel--flush">
+              <div class="settings-row">
+                <div>
+                  <p class="settings-row__label">Enable alerts</p>
+                  <p class="settings-row__help">Receive alerts when noise crosses your threshold.</p>
+                </div>
+                <div class="settings-row__control">
                   <input
-                    v-model.number="form[field.key]"
+                    v-model="form.notificationsEnabled"
+                    type="checkbox"
+                    class="switch"
+                    aria-label="Enable notifications"
+                  />
+                </div>
+              </div>
+
+              <div class="settings-row">
+                <div>
+                  <p class="settings-row__label">Noise alert threshold</p>
+                  <p class="settings-row__help">Trigger notifications above this cabin level (dB).</p>
+                </div>
+                <div class="settings-row__control">
+                  <input
+                    v-model.number="form.noiseAlertThresholdDb"
                     type="number"
-                    min="1"
-                    max="3600"
+                    min="0"
+                    max="140"
                     step="1"
-                    class="yoda-input settings-interval-input"
-                    :aria-label="`${field.label} interval in seconds`"
+                    class="input"
                   />
                 </div>
               </div>
             </div>
-          </div>
-        </section>
+          </section>
 
-        <div class="settings-save-bar">
-          <button type="submit" class="yoda-btn yoda-btn--primary cursor-pointer" :disabled="saving">
-            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z" stroke="currentColor" stroke-width="1.75" />
-              <path d="M17 21v-8H7v8" stroke="currentColor" stroke-width="1.75" />
-              <path d="M7 3v5h8" stroke="currentColor" stroke-width="1.75" />
-            </svg>
-            {{ saving ? 'Saving…' : 'Save settings' }}
-          </button>
-        </div>
-      </form>
+          <section id="sensors">
+            <div class="section-label mb-2">04 / Sensor intervals</div>
+            <p class="mb-2.5 text-xs text-[var(--faint)]">Seconds between phone updates for each sensor.</p>
+
+            <div class="interval-grid">
+              <div v-for="group in intervalGroups" :key="group.title" class="panel panel--flush">
+                <div class="panel-head">
+                  <div class="panel-head__main">
+                    <span class="panel-label">{{ group.code }} · {{ group.title }}</span>
+                  </div>
+                </div>
+                <div v-for="field in group.fields" :key="field.key" class="settings-row">
+                  <div class="min-w-0">
+                    <p class="settings-row__label">{{ field.label }}</p>
+                    <p v-if="field.help" class="settings-row__help">{{ field.help }}</p>
+                  </div>
+                  <div class="settings-row__control">
+                    <input
+                      v-model.number="form[field.key]"
+                      type="number"
+                      min="1"
+                      max="3600"
+                      step="1"
+                      class="input interval-input"
+                      :aria-label="`${field.label} interval in seconds`"
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <div class="settings-save">
+            <p class="mr-auto font-mono text-[0.5625rem] uppercase tracking-[0.12em] text-[var(--faint)]">
+              Settings sync to the API
+            </p>
+            <button type="submit" class="btn btn--primary cursor-pointer" :disabled="saving">
+              {{ saving ? 'Saving…' : 'Save settings' }}
+            </button>
+          </div>
+        </form>
+
+        <aside class="panel settings-index" aria-label="Settings sections">
+          <p class="section-label mb-2">On this page</p>
+          <a href="#device"><span>01</span> Device</a>
+          <a href="#display"><span>02</span> Display</a>
+          <a href="#alerts"><span>03</span> Alerts</a>
+          <a href="#sensors"><span>04</span> Sensor intervals</a>
+          <p class="mt-3 border-t border-[var(--border)] pt-3 text-[0.6875rem] leading-relaxed text-[var(--faint)]">
+            Sensor timing is delivered to the Android handset. Copilot settings stay on the device.
+          </p>
+        </aside>
+      </div>
     </div>
   </AppLayout>
 </template>
 
 <style scoped>
-.settings-form {
-  display: flex;
-  flex-direction: column;
-  gap: 1.5rem;
-  padding-bottom: 4.5rem;
-}
-
-.settings-section-hint {
-  margin: -0.25rem 0 0.5rem;
-  font-size: 0.8125rem;
-  color: var(--muted);
-}
-
-.settings-groups {
+.interval-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(19rem, 1fr));
   gap: 0.75rem;
 }
 
-.settings-group-title {
-  margin: 0;
-  padding: 0.55rem 0.9rem;
-  border-bottom: 1px solid var(--border);
-  font-size: 0.75rem;
-  font-weight: 650;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: var(--muted);
-}
-
-.settings-interval-input {
-  width: 5.5rem;
-}
-
-.settings-save-bar {
-  position: sticky;
-  bottom: 0;
-  z-index: 20;
-  display: flex;
-  justify-content: flex-end;
-  padding: 0.75rem 0;
-  background: linear-gradient(to top, var(--bg) 65%, transparent);
+.interval-input {
+  width: 5rem;
+  min-width: 5rem;
+  text-align: right;
 }
 </style>

@@ -15,45 +15,72 @@ const initials = computed(() => userInitials(authStore.user))
 </script>
 
 <template>
-  <div v-if="authStore.user" class="sidebar-user-row" :class="{ 'flex-col': collapsed }">
-    <RouterLink
-      to="/profile"
-      class="sidebar-avatar"
-      :title="displayName"
-      :aria-label="`Profile: ${displayName}`"
-    >
-      {{ initials }}
-    </RouterLink>
-    <RouterLink
-      v-if="!collapsed"
-      to="/profile"
-      class="sidebar-user-name"
-      :title="displayName"
-    >
-      {{ displayName }}
-    </RouterLink>
-    <RouterLink
-      to="/settings"
-      class="sidebar-gear"
-      aria-label="Settings"
-      title="Settings"
-    >
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-        <path
-          d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"
-          stroke="currentColor"
-          stroke-width="1.75"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-        />
-        <path
-          d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"
-          stroke="currentColor"
-          stroke-width="1.75"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-        />
-      </svg>
-    </RouterLink>
+  <div v-if="authStore.user" class="rail-user-wrap">
+    <div class="rail-user" :class="{ 'justify-center': collapsed }">
+      <RouterLink
+        to="/profile"
+        class="rail-avatar"
+        :title="displayName"
+        :aria-label="`Profile: ${displayName}`"
+      >
+        {{ initials }}
+      </RouterLink>
+      <RouterLink
+        v-if="!collapsed"
+        to="/profile"
+        class="rail-user__text min-w-0 flex-1 no-underline"
+        :title="displayName"
+      >
+        <span class="block truncate text-[0.8125rem] font-medium text-[var(--text)]">{{ displayName }}</span>
+        <span class="block truncate font-mono text-[0.5625rem] tracking-[0.06em] text-[var(--faint)]">
+          {{ authStore.user.email }}
+        </span>
+      </RouterLink>
+      <RouterLink
+        v-if="!collapsed"
+        to="/settings"
+        class="rail-gear"
+        aria-label="Settings"
+        title="Settings"
+      >
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.7" />
+          <path
+            d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"
+            stroke="currentColor"
+            stroke-width="1.7"
+            stroke-linecap="round"
+          />
+        </svg>
+      </RouterLink>
+    </div>
   </div>
 </template>
+
+<style scoped>
+.rail-user-wrap {
+  border-top: 1px solid var(--border);
+}
+
+.rail-user__text {
+  text-decoration: none;
+}
+
+.rail-gear {
+  display: grid;
+  place-items: center;
+  width: 1.9rem;
+  height: 1.9rem;
+  flex-shrink: 0;
+  border-radius: var(--radius-sm);
+  color: var(--faint);
+  transition:
+    color 0.16s ease,
+    background 0.16s ease;
+}
+
+.rail-gear:hover {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+</style>
