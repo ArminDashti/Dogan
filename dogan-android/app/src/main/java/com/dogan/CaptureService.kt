@@ -30,7 +30,7 @@ import org.json.JSONObject
 import java.io.File
 import java.util.concurrent.Executors
 
-/** Foreground service orchestrating modes, telemetry, and streaming. */
+/** Foreground service orchestrating modes, capture, telemetry and alerts. */
 class CaptureService : Service(), LifecycleOwner {
     companion object {
         const val ACTION_START = "start"

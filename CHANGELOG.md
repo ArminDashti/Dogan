@@ -1,5 +1,11 @@
 # Changelog
 
+## 4.0.1
+
+### Changed
+- **Android docs:** Removed the remaining phone-side streaming references from `README.md`, `PRODUCT.md`, `DESIGN.md`, `AGENTS.md` and `Docs/`. App-behavior docs now describe the Compose Dashboard, Settings tabs and API-only Diagnostics; server WHIP/WHEP endpoints are marked as web/other-publisher only.
+- Android `4.0.1` (versionCode 18); API and WebUI unchanged.
+
 ## 4.0.0
 
 ### Changed (breaking)
