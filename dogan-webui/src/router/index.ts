@@ -24,11 +24,6 @@ const router = createRouter({
       redirect: '/device',
     },
     {
-      path: '/stream',
-      name: 'stream',
-      component: () => import('@/views/StreamView.vue'),
-    },
-    {
       path: '/gallery',
       name: 'gallery',
       component: () => import('@/views/GalleryView.vue'),

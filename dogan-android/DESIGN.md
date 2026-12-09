@@ -60,4 +60,4 @@ Field-device console for arming a phone as a Watchman or Copilot unit. Near-blac
 - Teal/green admin skins, Inter as brand face, purple accents, glow, cream+serif+terracotta
 - Emoji icons; whole-screen red/green paints as the only status signal
 - Bottom navigation or hero marketing clutter on Operate screens
-- Any live-stream, WHIP, WHEP, WebRTC or streaming-status surface in the Android app
+- Any live-video or streaming-status surface in the Android app

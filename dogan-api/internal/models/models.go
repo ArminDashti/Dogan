@@ -19,13 +19,8 @@ type AuthResponse struct {
 }
 
 type HealthResponse struct {
-	Status              string    `json:"status"`
-	Timestamp           time.Time `json:"timestamp"`
-	StreamingConfigured bool      `json:"streaming_configured"`
-	StreamingWebRTCURL  string    `json:"streaming_webrtc_url,omitempty"`
-	StreamingHLSURL     string    `json:"streaming_hls_url,omitempty"`
-	StreamingWarnings   []string  `json:"streaming_warnings,omitempty"`
-	TurnDomain          string    `json:"turn_domain,omitempty"`
+	Status    string    `json:"status"`
+	Timestamp time.Time `json:"timestamp"`
 }
 
 type EndpointDescriptor struct {
@@ -276,63 +271,6 @@ type LoginLogRecord struct {
 	Success     bool      `json:"success"`
 }
 
-type WebRTCConnectionRecord struct {
-	ID             int64      `json:"id"`
-	DeviceID       string     `json:"device_id"`
-	Room           string     `json:"room"`
-	Identity       string     `json:"identity"`
-	Role           string     `json:"role"`
-	ConnectedAt    time.Time  `json:"connected_at"`
-	DisconnectedAt *time.Time `json:"disconnected_at,omitempty"`
-	Status         string     `json:"status"`
-	Live           *bool      `json:"live,omitempty"`
-}
-
-type StreamTokenRequest struct {
-	DeviceID string `json:"device_id" binding:"required"`
-	Identity string `json:"identity"`
-	Role     string `json:"role"`
-}
-
-type StreamTokenResponse struct {
-	Token               string            `json:"token"`
-	URL                 string            `json:"url"`
-	Room                string            `json:"room"`
-	Path                string            `json:"path"`
-	Identity            string            `json:"identity"`
-	Role                string            `json:"role"`
-	WHIPURL             string            `json:"whip_url,omitempty"`
-	WHEPURL             string            `json:"whep_url,omitempty"`
-	HLSURL              string            `json:"hls_url,omitempty"`
-	WebSocketPublishURL string            `json:"websocket_publish_url,omitempty"`
-	ExpiresAt           time.Time         `json:"expires_at"`
-	IceServers          []IceServerConfig `json:"ice_servers"`
-}
-
-type WebRTCSessionRequest struct {
-	DeviceID string `json:"device_id" binding:"required"`
-	Identity string `json:"identity"`
-}
-
-type IceServerConfig struct {
-	URLs       []string `json:"urls"`
-	Username   string   `json:"username,omitempty"`
-	Credential string   `json:"credential,omitempty"`
-}
-
-type WebRTCSessionResponse struct {
-	SessionID           string            `json:"session_id"`
-	Token               string            `json:"token"`
-	URL                 string            `json:"url"`
-	WHIPURL             string            `json:"whip_url"`
-	WebSocketPublishURL string            `json:"websocket_publish_url,omitempty"`
-	Room                string            `json:"room"`
-	Path                string            `json:"path"`
-	Identity            string            `json:"identity"`
-	ExpiresAt           time.Time         `json:"expires_at"`
-	IceServers          []IceServerConfig `json:"ice_servers"`
-}
-
 type DeviceListItem struct {
 	ID                 string     `json:"id"`
 	Name               string     `json:"name"`
@@ -344,20 +282,6 @@ type DeviceListItem struct {
 	Location           string     `json:"location,omitempty"`
 	LatencyMs          *int       `json:"latency_ms,omitempty"`
 	LastUpdate         *time.Time `json:"last_update,omitempty"`
-}
-
-type DeviceStreamResponse struct {
-	DeviceID    string            `json:"device_id"`
-	Token       string            `json:"token"`
-	URL         string            `json:"url"`
-	WHEPURL     string            `json:"whep_url"`
-	HLSURL      string            `json:"hls_url,omitempty"`
-	Room        string            `json:"room"`
-	Path        string            `json:"path"`
-	Identity    string            `json:"identity"`
-	ExpiresAt   time.Time         `json:"expires_at"`
-	IceServers  []IceServerConfig `json:"ice_servers,omitempty"`
-	URLWarnings []string          `json:"url_warnings,omitempty"`
 }
 
 type WebLoginRequest struct {

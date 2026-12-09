@@ -33,7 +33,7 @@ This document describes the main workflows in Dogan from a business perspective 
 
 **Who is involved:** Field device (uploads), operator or client app (views).
 
-**Outcome:** Stakeholders can see what the device’s camera last captured — useful for periodic checks or when live streaming is not needed.
+**Outcome:** Stakeholders can see what the device’s camera last captured — useful for periodic checks.
 
 **Limitation today:** The server returns information about the image, not the image file itself. The client application must handle actual image display.
 
@@ -58,26 +58,7 @@ This document describes the main workflows in Dogan from a business perspective 
 
 ---
 
-## 4. Live video viewing
-
-**Trigger:** An operator or automated process needs to see what a device’s camera shows in real time.
-
-**What happens:**
-
-1. The device (or viewer app) authenticates with the server.
-2. The device requests permission to **publish** a live video stream; the viewer requests permission to **subscribe** to that stream.
-3. The server issues short-lived access credentials for the integrated streaming service.
-4. Both sides connect to the streaming service. Video flows from the device to one or more viewers.
-
-**Who is involved:** Field device (video source), one or more viewers (watchers), server (coordinates access).
-
-**Outcome:** Real-time visual monitoring — suitable for supervision, troubleshooting, or incident response.
-
-**Note:** Each device has its own dedicated viewing channel. Multiple people can watch the same device simultaneously.
-
----
-
-## 5. Administrator access
+## 4. Administrator access
 
 **Trigger:** An administrator needs to sign in to an admin tool or perform protected operations.
 
@@ -93,7 +74,7 @@ This document describes the main workflows in Dogan from a business perspective 
 
 ---
 
-## 6. Data lifecycle
+## 5. Data lifecycle
 
 **Trigger:** Time passes; snapshot and health data ages beyond the retention policy.
 

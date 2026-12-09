@@ -6,7 +6,6 @@ SQLite persistence for all Dogan data.
 - `login_logs` â€” login audit (IP, user, browser, success/fail)
 - `stored_images` â€” JPEG file paths per device
 - `phone_actions` â€” commands queued for Android
-- `webrtc_connections` â€” MediaMTX stream session log
 - `app_settings` â€” key/value settings per platform (web/android)
 - `android_telemetry` â€” battery, signal, network, temp, GPS, cabin noise, latency
 - `diagnostic_audio` â€” uploaded cabin WAV segment metadata

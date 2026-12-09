@@ -46,20 +46,6 @@ CREATE TABLE IF NOT EXISTS phone_actions (
 CREATE INDEX IF NOT EXISTS idx_phone_actions_device_status
 	ON phone_actions (device_id, status, sent_at DESC);
 
-CREATE TABLE IF NOT EXISTS webrtc_connections (
-	id INTEGER PRIMARY KEY AUTOINCREMENT,
-	device_id INTEGER NOT NULL REFERENCES devices(id),
-	room TEXT NOT NULL,
-	identity TEXT NOT NULL,
-	role TEXT NOT NULL,
-	connected_at TEXT NOT NULL,
-	disconnected_at TEXT,
-	status TEXT NOT NULL DEFAULT 'active'
-);
-
-CREATE INDEX IF NOT EXISTS idx_webrtc_connections_device_connected_at
-	ON webrtc_connections (device_id, connected_at DESC);
-
 CREATE TABLE IF NOT EXISTS app_settings (
 	id INTEGER PRIMARY KEY AUTOINCREMENT,
 	platform TEXT NOT NULL,

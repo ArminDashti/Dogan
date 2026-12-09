@@ -31,7 +31,7 @@ func coerceSettingValue(key, value string) any {
 		}
 	case "telemetry_interval_sec", "upload_interval_sec", "telemetry_retention_hours", "log_retention_days",
 		"screen_on_interval_min", "realtime_fps", "settings_sync_interval_sec",
-		"api_port", "stream_port", "copilot_video_chunk_minutes":
+		"api_port", "copilot_video_chunk_minutes":
 		parsed, err := strconv.ParseInt(strings.TrimSpace(value), 10, 32)
 		if err == nil {
 			return int(parsed)

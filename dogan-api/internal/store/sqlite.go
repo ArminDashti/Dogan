@@ -932,94 +932,6 @@ func (store *Store) GetSettings(platform string) ([]models.AppSettingRecord, err
 	return settings, nil
 }
 
-func (store *Store) SaveConnection(connection models.WebRTCConnectionRecord) (models.WebRTCConnectionRecord, error) {
-	deviceRowID, err := store.resolveDeviceRowID(connection.DeviceID)
-	if err != nil {
-		return models.WebRTCConnectionRecord{}, err
-	}
-
-	connectedAt := connection.ConnectedAt
-	if connectedAt.IsZero() {
-		connectedAt = time.Now().UTC()
-	}
-
-	status := connection.Status
-	if status == "" {
-		status = "active"
-	}
-
-	var disconnectedAt any
-	if connection.DisconnectedAt != nil {
-		disconnectedAt = formatSQLiteTime(*connection.DisconnectedAt)
-	}
-
-	err = store.db.QueryRow(
-		`INSERT INTO webrtc_connections (device_id, room, identity, role, connected_at, disconnected_at, status)
-		 VALUES (?, ?, ?, ?, ?, ?, ?)
-		 RETURNING id`,
-		deviceRowID,
-		connection.Room,
-		connection.Identity,
-		connection.Role,
-		formatSQLiteTime(connectedAt),
-		disconnectedAt,
-		status,
-	).Scan(&connection.ID)
-	if err != nil {
-		return models.WebRTCConnectionRecord{}, fmt.Errorf("insert webrtc connection: %w", err)
-	}
-
-	connection.ConnectedAt = connectedAt
-	connection.Status = status
-	return connection, nil
-}
-
-func (store *Store) ListConnections(deviceID string, limit int) ([]models.WebRTCConnectionRecord, error) {
-	if limit <= 0 {
-		limit = 50
-	}
-
-	if strings.TrimSpace(deviceID) == "" {
-		rows, err := store.db.Query(
-			`SELECT w.id, d.mac_address, w.room, w.identity, w.role, w.connected_at, w.disconnected_at, w.status
-			 FROM webrtc_connections w
-			 JOIN devices d ON d.id = w.device_id
-			 ORDER BY w.connected_at DESC, w.id DESC
-			 LIMIT ?`,
-			limit,
-		)
-		if err != nil {
-			return nil, fmt.Errorf("list webrtc connections: %w", err)
-		}
-		defer rows.Close()
-		return scanWebRTCConnections(rows)
-	}
-
-	deviceRowID, err := store.resolveDeviceRowID(deviceID)
-	if err != nil {
-		if errors.Is(err, ErrDeviceNotFound) {
-			return []models.WebRTCConnectionRecord{}, nil
-		}
-		return nil, err
-	}
-
-	rows, err := store.db.Query(
-		`SELECT w.id, d.mac_address, w.room, w.identity, w.role, w.connected_at, w.disconnected_at, w.status
-		 FROM webrtc_connections w
-		 JOIN devices d ON d.id = w.device_id
-		 WHERE w.device_id = ?
-		 ORDER BY w.connected_at DESC, w.id DESC
-		 LIMIT ?`,
-		deviceRowID,
-		limit,
-	)
-	if err != nil {
-		return nil, fmt.Errorf("list webrtc connections: %w", err)
-	}
-	defer rows.Close()
-	return scanWebRTCConnections(rows)
-}
-
 func (store *Store) PurgeExpiredFrames(cutoff time.Time) ([]string, error) {
 	rows, err := store.db.Query(
 		`SELECT path FROM stored_images WHERE captured_at < ?`,
@@ -1204,7 +1116,6 @@ func (store *Store) DeleteDevice(deviceIdentifier string) error {
 		{"vision_analyses", `DELETE FROM vision_analyses WHERE device_id = ?`},
 		{"stored_images", `DELETE FROM stored_images WHERE device_id = ?`},
 		{"phone_actions", `DELETE FROM phone_actions WHERE device_id = ?`},
-		{"webrtc_connections", `DELETE FROM webrtc_connections WHERE device_id = ?`},
 		{"android_telemetry", `DELETE FROM android_telemetry WHERE device_id = ?`},
 		{"diagnostic_audio", `DELETE FROM diagnostic_audio WHERE device_id = ?`},
 		{"devices", `DELETE FROM devices WHERE id = ?`},
@@ -1275,12 +1186,6 @@ func (store *Store) ListDevices() ([]models.DeviceListItem, error) {
 		                (SELECT t.recorded_at FROM android_telemetry t
 		                 WHERE t.device_id = d.id
 		                 ORDER BY t.recorded_at DESC LIMIT 1) >= ?
-		                OR
-		                (SELECT w.connected_at FROM webrtc_connections w
-		                 WHERE w.device_id = d.id
-		                   AND w.role = 'publisher'
-		                   AND w.status = 'active'
-		                 ORDER BY w.connected_at DESC LIMIT 1) >= ?
 		            )
 		            THEN 'online'
 		            ELSE 'offline'
@@ -1300,7 +1205,6 @@ func (store *Store) ListDevices() ([]models.DeviceListItem, error) {
 		         WHERE device_id = d.id ORDER BY recorded_at DESC, id DESC LIMIT 1)
 		 FROM devices d
 		 ORDER BY d.device_name ASC, d.mac_address ASC`,
-		formatSQLiteTime(onlineCutoff),
 		formatSQLiteTime(onlineCutoff),
 	)
 	if err != nil {

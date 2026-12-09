@@ -18,13 +18,13 @@ Response:
 { "token": "<bearer>", "expires_at": "2026-07-11T12:00:00Z" }
 ```
 
-The bearer token authorizes REST calls and MediaMTX WHIP streaming session creation.
+The bearer token authorizes REST calls.
 
 ## Health
 
 ### GET /health
 
-Returns HTTP 200 when the server is reachable. Used for latency measurement; reports `streaming_configured` for MediaMTX availability.
+Returns HTTP 200 when the server is reachable. Used for latency measurement.
 
 ## Sounds
 
@@ -67,7 +67,6 @@ Response:
   "alert_volume": "balanced",
   "alert_duration": "3",
   "min_detection_confidence": 0.45,
-  "stream_mode": "video_audio",
   "wifi_only_downloads": false,
   "settings_sync_interval_sec": 60
 }
@@ -112,68 +111,6 @@ Multipart form:
 - `metadata` — JSON with `segment_id`, `start_ms`, `end_ms`, `rms_peak`, `linked_alert_id`, `mode`, `device_id`
 - `audio` — WAV file
 
-## WebRTC (MediaMTX WHIP)
-
-> **Android note:** the Android app no longer publishes a stream. The endpoints below remain available for the web console and other publishers.
-
-Streaming uses **MediaMTX over WHIP/WHEP**. The server issues short-lived stream tokens; a publisher POSTs SDP to the WHIP URL, and the web plays over WHEP. Custom WebSocket signaling is not used.
-
-### POST /streaming/token
-
-Request:
-```json
-{
-  "device_id": "<android_id>",
-  "role": "publisher",
-  "identity": "optional-custom-identity"
-}
-```
-
-Roles: `publisher` (Android camera/audio source) or `subscriber` (web viewer).
-
-Response:
-```json
-{
-  "token": "<jwt>",
-  "url": "http://localhost:8889/device-<android_id>/whip",
-  "whip_url": "http://localhost:8889/device-<android_id>/whip",
-  "path": "device-<android_id>",
-  "room": "device-<android_id>",
-  "identity": "publisher-<android_id>",
-  "expires_at": "2026-07-14T10:00:00Z"
-}
-```
-
-### POST /webrtc/session
-
-Android convenience alias that always issues a **publisher** token.
-
-Request:
-```json
-{ "device_id": "<android_id>" }
-```
-
-Response:
-```json
-{
-  "session_id": "device-abc123",
-  "token": "<jwt>",
-  "url": "http://localhost:8889/device-abc123/whip",
-  "whip_url": "http://localhost:8889/device-abc123/whip",
-  "path": "device-abc123",
-  "room": "device-abc123",
-  "identity": "publisher-abc123",
-  "expires_at": "2026-07-14T10:00:00Z",
-  "ice_servers": [
-    { "urls": ["stun:stun.l.google.com:19302"] }
-  ]
-}
-```
-
-### GET /webrtc/connections?device-id=
-
-Lists recent WHIP streaming session records for a device.
-
 ## Deprecated Endpoints
 
 - `POST /frame` — still supported; prefer `/telemetry` (frames included in payload)
@@ -186,6 +123,5 @@ This document is the Android client contract. The Go server at `/dogan/api/v1` i
 Docker compose (`dogan.yml`) publishes:
 - API: host **8090** → container `8080` → clients use `http://host:8090/dogan`
 - Web UI: host **8092**; baked `VITE_API_BASE_URL` = `http://host:8090/dogan/api/v1`
-- MediaMTX WebRTC: **8889** (WHIP/WHEP HTTP); HLS **8888**; ICE UDP/TCP **8189**; public WHIP URL `http://host:8889`
 - Device API key default: `dogan-dev-key`
 

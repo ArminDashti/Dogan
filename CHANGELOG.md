@@ -1,5 +1,20 @@
 # Changelog
 
+## 5.0.0
+
+### Removed (breaking)
+- **Streaming everywhere:** Deleted the MediaMTX and coturn containers and their
+  T3 overlay, `mediamtx.yml`, TURN verification/patch scripts, all `/streaming`,
+  `/webrtc`, `/mediamtx`, and `/devices/:id/stream` API handlers, the
+  `internal/mediamtx` and `internal/streaming` packages, the `webrtc_connections`
+  table and WebRTC store methods, and the related config/env fields.
+- **WebUI:** Removed the Stream page, WHEP/HLS players, camera panel, WebRTC
+  session log, stream health fields, and the `hls.js` dependency. Device now
+  shows the latest capture with a **Capture now** action instead of a live feed.
+- **Docs:** Updated API, WebUI, and Android docs to describe capture/telemetry
+  only; removed the MediaMTX/TURN subdomain guide.
+- API `5.0.0`, WebUI `1.0.0`.
+
 ## 4.0.2
 
 ### Fixed

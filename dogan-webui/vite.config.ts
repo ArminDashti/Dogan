@@ -18,7 +18,7 @@ export default defineConfig({
       manifest: {
         name: 'Dogan',
         short_name: 'Dogan',
-        description: 'Monitor Dogan edge devices: telemetry, camera streams, and gallery.',
+        description: 'Monitor Dogan edge devices: telemetry, camera captures, and gallery.',
         theme_color: '#0B6E4F',
         background_color: '#E8EDF1',
         display: 'standalone',

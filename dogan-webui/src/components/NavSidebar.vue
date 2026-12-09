@@ -18,17 +18,16 @@ const emit = defineEmits<{
 const route = useRoute()
 const router = useRouter()
 const authStore = useAuthStore()
-const { state, health } = useSystemStatus()
+const { state } = useSystemStatus()
 
 const effectiveCollapsed = computed(() => Boolean(props.collapsed) && !props.mobileOpen)
 
 const navigation = [
   { label: 'Device', to: '/device', icon: 'device' as const, index: '01' },
-  { label: 'Stream', to: '/stream', icon: 'stream' as const, index: '02' },
-  { label: 'Gallery', to: '/gallery', icon: 'gallery' as const, index: '03' },
-  { label: 'Metrics', to: '/metrics', icon: 'metrics' as const, index: '04' },
-  { label: 'Logs', to: '/logs', icon: 'logs' as const, index: '05' },
-  { label: 'Settings', to: '/settings', icon: 'settings' as const, index: '06' },
+  { label: 'Gallery', to: '/gallery', icon: 'gallery' as const, index: '02' },
+  { label: 'Metrics', to: '/metrics', icon: 'metrics' as const, index: '03' },
+  { label: 'Logs', to: '/logs', icon: 'logs' as const, index: '04' },
+  { label: 'Settings', to: '/settings', icon: 'settings' as const, index: '05' },
 ]
 
 const activePath = computed(() => route.path)
@@ -122,14 +121,6 @@ const apiDotClass = computed(() => {
           {{ apiLabel }}
         </span>
       </div>
-      <div class="status-row">
-        <span>Stream</span>
-        <strong>{{ health?.streamingConfigured ? 'Ready' : 'Unset' }}</strong>
-      </div>
-      <div class="status-row">
-        <span>Turn</span>
-        <strong class="truncate">{{ health?.turnDomain || '—' }}</strong>
-      </div>
     </div>
 
     <nav class="rail-nav" aria-label="Sections">
@@ -148,9 +139,6 @@ const apiDotClass = computed(() => {
             <rect x="7" y="2.5" width="10" height="19" rx="2" stroke="currentColor" stroke-width="1.7" />
             <path d="M10 5.5h4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
             <circle cx="12" cy="18.5" r="1" fill="currentColor" />
-          </template>
-          <template v-else-if="item.icon === 'stream'">
-            <path d="M5 5l12 7-12 7V5Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" />
           </template>
           <template v-else-if="item.icon === 'gallery'">
             <rect x="3" y="5" width="18" height="14" rx="2" stroke="currentColor" stroke-width="1.7" />

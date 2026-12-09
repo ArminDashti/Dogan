@@ -3,8 +3,6 @@
   "containerName": "dogan-api",
   "apiContainerName": "dogan-api",
   "postgresContainerName": "dogan-pgsql",
-  "mediamtxContainerName": "dogan-mediamtx",
-  "turnContainerName": "dogan-turn",
   "internalPort": "8080",
   "apiImageTag": "dogan-api:latest",
   "apiPublishPort": "8080",

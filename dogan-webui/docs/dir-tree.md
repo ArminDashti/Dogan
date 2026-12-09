@@ -28,14 +28,12 @@ dogan-web/
 │   ├── endpoints.md          # API endpoint reference
 │   ├── modules/
 │   │   ├── api-services.md   # Fetch client and API modules
-│   │   ├── camera-panel.md   # WHEP/HLS camera panel
 │   │   ├── docker-deploy.md  # Docker build and deploy scripts
 │   │   └── pwa.md            # PWA manifest and service worker
 │   ├── potentional-bugs/
 │   │   ├── red.md            # Critical bug notes
 │   │   └── yellow.md         # Minor bug / smell notes
 │   └── suggestion/
-│       ├── suggestion1.md    # Camera bundle improvement idea
 │       ├── suggestion2.md    # Docker skill alignment (done)
 │       └── suggestion3.md    # Flat YAML comment handling idea
 ├── public/
@@ -50,7 +48,6 @@ dogan-web/
 │   │   └── main.css          # Global Tailwind styles
 │   ├── components/
 │   │   ├── AppLayout.vue     # Sidebar + header page shell
-│   │   ├── CameraPanel.vue   # WHEP stream with HLS fallback and Capture
 │   │   ├── ErrorAlert.vue    # Reusable error banner
 │   │   └── NavSidebar.vue    # App navigation links
 │   ├── router/
@@ -64,27 +61,21 @@ dogan-web/
 │   │   │   ├── errors.ts     # ApiError helper and message parsing
 │   │   │   ├── gallery.ts    # Gallery images endpoint
 │   │   │   ├── health.ts     # Health probe
-│   │   │   ├── logs.ts       # Sign-in and WebRTC session logs
+│   │   │   ├── logs.ts       # Sign-in audit log
 │   │   │   ├── metrics.ts    # Temperature/noise metrics endpoint
 │   │   │   ├── settings.ts   # User settings endpoints
-│   │   │   ├── stream.ts     # WHEP/HLS credentials endpoint
-│   │   │   ├── telemetry.ts  # Live telemetry snapshot endpoint
-│   │   │   └── webrtc.ts     # WebRTC session logs
-│   │   └── streaming/
-│   │       ├── hls.ts        # Native HLS / hls.js fallback player
-│   │       └── whep.ts       # Browser WHEP player
+│   │   │   └── telemetry.ts  # Live telemetry snapshot endpoint
 │   ├── stores/
 │   │   └── auth.ts           # Pinia auth session store
 │   ├── types/
 │   │   └── api.ts            # Shared TypeScript API types
 │   └── views/
-│       ├── DeviceView.vue    # Device detail and embedded camera
+│       ├── DeviceView.vue    # Device detail and latest capture
 │       ├── GalleryView.vue   # Captured image gallery
 │       ├── LoginView.vue     # Sign-in form
-│       ├── LogsView.vue      # Audit and stream session history
+│       ├── LogsView.vue      # Sign-in audit history
 │       ├── MetricsView.vue   # Temperature/noise charts
 │       ├── ProfileView.vue   # Account details
-│       ├── SettingsView.vue  # User preferences form
-│       └── StreamView.vue    # Full-page camera stream
+│       └── SettingsView.vue  # User preferences form
 └── vite.config.ts            # Vite + vite-plugin-pwa configuration
 ```

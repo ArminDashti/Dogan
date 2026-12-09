@@ -69,7 +69,7 @@ An instrument-grade operations console for field infrastructure: graphite-green 
 ## Motion
 
 1. Content reveal on route entry (opacity + 5px rise, 400ms)
-2. Amber live dot pulse; scan sweep while a stream connects
+2. Amber live dot pulse for online devices
 3. Rail width/transform and control transitions 160–240ms
 
 Respect `prefers-reduced-motion`.

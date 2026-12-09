@@ -1,5 +1,5 @@
 import { apiClient } from './client'
-import type { LoginLogEntry, WebRtcConnection } from '@/types/api'
+import type { LoginLogEntry } from '@/types/api'
 
 interface LoginLogWire {
   id: number
@@ -25,6 +25,3 @@ export async function fetchLoginLogs(limit = 50): Promise<LoginLogEntry[]> {
     success: entry.success,
   }))
 }
-
-export { fetchWebRtcConnections } from './webrtc'
-export type { WebRtcConnection }

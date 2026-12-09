@@ -1,6 +1,6 @@
 # Dogan Web
 
-Vue 3 frontend for the Dogan device platform — login, device info, live stream, gallery, logs, settings, and device metrics.
+Vue 3 frontend for the Dogan device platform — login, device info, camera captures, gallery, logs, settings, and device metrics.
 
 ## Stack
 
@@ -8,7 +8,6 @@ Vue 3 frontend for the Dogan device platform — login, device info, live stream
 - Vue Router with auth guards
 - Pinia for session state
 - Tailwind CSS (Vite plugin)
-- Browser WHEP player for MediaMTX WebRTC streaming, with HLS fallback
 
 ## Setup
 
@@ -47,10 +46,9 @@ npm run preview
 | Path | Page |
 |------|------|
 | `/login` | Sign in |
-| `/device` | Selected handset details (`/dashboard` redirects here) |
-| `/stream` | MediaMTX camera stream with Play/Stop/HLS fallback/Capture |
+| `/device` | Selected handset details and latest capture (`/dashboard` redirects here) |
 | `/gallery` | Image gallery |
-| `/logs` | Sign-in audit and WebRTC session history |
+| `/logs` | Sign-in audit |
 | `/settings` | Preferences |
 | `/metrics` | Device metrics (temperature + noise history) |
 | `/devices/:id/metrics` | Metrics for a specific device |
@@ -69,7 +67,7 @@ The `/device` page shows registration fields from `GET /devices` for the selecte
 | Temperature | `GET /devices` → `temperature_celsius` |
 | Mode, OS, latency, last update | `GET /devices` list fields |
 
-Device list refreshes every 5 seconds. Live telemetry and camera are on **Stream** and **Metrics**.
+Device list refreshes every 5 seconds. Latest capture is on **Device** and telemetry history is on **Metrics**.
 
 ## API
 
@@ -84,7 +82,7 @@ The app expects a REST API at `VITE_API_BASE_URL` with bearer token auth.
 | `GET` | `/devices` | List devices |
 | `GET` | `/devices/:id/metrics` | Temperature + noise history |
 | `GET` | `/devices/:id/telemetry` | Live telemetry snapshot |
-| `GET` | `/devices/:id/stream` | WHEP/HLS stream credentials |
+| `GET` | `/devices/:id/last-image` | Latest camera capture |
 | `POST` | `/devices/:id/capture` | Trigger frame capture on device |
 | `GET` | `/images` | Gallery images |
 | `GET` | `/settings` | User preferences |

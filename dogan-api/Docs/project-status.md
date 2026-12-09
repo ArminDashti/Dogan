@@ -2,12 +2,12 @@
 
 ## Maturity overview
 
-Dogan Server is in **early active development**. The project was started in **June 2026** and has progressed quickly from initial setup to a working backend with core monitoring and streaming capabilities.
+Dogan Server is in **early active development**. The project was started in **June 2026** and has progressed quickly from initial setup to a working backend with core monitoring capabilities.
 
 | Dimension | Assessment |
 |-----------|------------|
 | **Age** | Approximately one week of active development at time of writing |
-| **Core functionality** | Operational — snapshot upload, health reporting, live streaming, and authentication all work |
+| **Core functionality** | Operational — snapshot upload, health reporting, and authentication all work |
 | **Documentation** | API contract and developer setup guides exist; this manager documentation is being added |
 | **Automated testing** | Not yet in place |
 | **Release pipeline** | No continuous integration or automated deployment configured in the repository |
@@ -33,11 +33,10 @@ The following core capabilities are implemented and usable:
 - Retrieving the latest snapshot information per device
 - Receiving and storing device health metrics
 - Retrieving the latest health reading per device
-- Issuing access for live video streaming (device as source, viewers as audience)
 - Two authentication paths: app/device tokens and administrator login
 - Automatic device registration on first contact
 - Seven-day data retention with automatic cleanup
-- Self-hosted deployment packaging (server plus streaming component)
+- Self-hosted deployment packaging (API plus CV service)
 - Health check for operational monitoring
 
 ---
@@ -98,7 +97,6 @@ Before relying on Dogan Server in a production environment, ensure:
 
 - [ ] Default administrator password has been changed
 - [ ] Unique access tokens have been generated for client applications and devices
-- [ ] Streaming service credentials have been set to production values
 - [ ] Data retention period aligns with organizational policy
 - [ ] Backup strategy exists for stored device data and images
 - [ ] Uptime monitoring is configured using the health check

@@ -11,8 +11,6 @@ INTERNAL="http://127.0.0.1:6080/dogan/api/v1"
 PUBLIC="https://dogan-api.xaigrok.ir/dogan/api/v1"
 WEB_API_PATH="https://dogan.xaigrok.ir/dogan/api/v1"
 WEB_ORIGIN="https://dogan.xaigrok.ir"
-STREAMING_PUBLIC="https://dogan-media.xaigrok.ir"
-HLS_PUBLIC="https://dogan-hls.xaigrok.ir"
 OUT_DIR="${OUT_DIR:-/tmp/dogan-endpoint-tests}"
 mkdir -p "$OUT_DIR"
 RESULTS="$OUT_DIR/results.tsv"
@@ -110,10 +108,6 @@ log "Loading container env (values not printed)..."
 DEVICE_API_KEY=$(docker exec dogan-api printenv DOGAN_DEVICE_API_KEY || true)
 EMBEDDED_TOKEN=$(docker exec dogan-api printenv DOGAN_EMBEDDED_API_TOKEN || true)
 CORS_ORIGINS=$(docker exec dogan-api printenv DOGAN_CORS_ALLOWED_ORIGINS || true)
-MTX_WEBRTC_PUB=$(docker exec dogan-api printenv DOGAN_MEDIAMTX_WEBRTC_PUBLIC_URL || true)
-MTX_HLS_PUB=$(docker exec dogan-api printenv DOGAN_MEDIAMTX_HLS_PUBLIC_URL || true)
-TURN_DOMAIN=$(docker exec dogan-api printenv DOGAN_TURN_DOMAIN || true)
-TURN_SECRET_SET=$(docker exec dogan-api sh -c 'if [ -n "${DOGAN_TURN_SECRET:-}" ]; then echo yes; else echo no; fi')
 OPENCODE_KEY_SET=$(docker exec dogan-api sh -c 'if [ -n "${OPENCODE_GO_API_KEY:-}" ]; then echo yes; else echo no; fi')
 OPENCODE_BASE=$(docker exec dogan-api printenv OPENCODE_GO_BASE_URL || true)
 OPENCODE_MODEL=$(docker exec dogan-api printenv OPENCODE_GO_MODEL || true)
@@ -460,27 +454,6 @@ do_case internal POST /diagnostic-audio 201 \
   -F "metadata=$META;type=application/json" \
   -F "audio=@$OUT_DIR/probe.wav;type=audio/wav"
 
-# MediaMTX / WebRTC
-do_case internal POST /streaming/token 200 -H 'Content-Type: application/json' \
-  --data '{"device_id":"'"$DEVICE_ID"'","role":"subscriber","identity":"dogan-test-sub"}'
-STREAM_TOKEN_URL=""
-if [[ "$LAST_STATUS" = 200 ]]; then
-  STREAM_TOKEN_URL=$(json_get "$LAST_BODY" url)
-  if json_has "$LAST_BODY" whep_url && json_has "$LAST_BODY" path && json_has "$LAST_BODY" ice_servers; then
-    record internal POST /streaming/token "$LAST_STATUS" "$LAST_MS" 200 OK "stream token payload has whep_url/path/ice_servers"
-  else
-    record internal POST /streaming/token "$LAST_STATUS" "$LAST_MS" 200 FAIL "stream token payload is missing whep_url/path/ice_servers"
-  fi
-  cp "$LAST_BODY" "$OUT_DIR/streaming-token.json"
-  python3 "$HELPERS" redact_token_file "$OUT_DIR/streaming-token.json"
-fi
-
-do_case internal POST /webrtc/session 200 -H 'Content-Type: application/json' \
-  --data '{"device_id":"'"$DEVICE_ID"'"}'
-
-do_case internal GET "/devices/$DEVICE_ID/stream" 200
-do_case internal GET "/webrtc/connections?device-id=$DEVICE_ID" 200
-
 # Capture — test device only (queues action; should 200 because we posted a frame)
 do_case internal POST "/devices/$DEVICE_ID/capture" "200,202"
 # If an action was queued, try to ack any pending capture for test device so we don't leave a pending action
@@ -544,17 +517,11 @@ do_case public GET /sounds 200
 if [[ -n "${SOUND_ID:-}" ]]; then
   do_case public GET "/sounds/$SOUND_ID" 200
 fi
-do_case public GET "/webrtc/connections?device-id=$DEVICE_ID" 200
-do_case public GET "/devices/$DEVICE_ID/stream" 200
 do_case public GET /images 200
 if [[ -n "${IMAGE_ID:-}" ]]; then
   do_case public GET "/images/$IMAGE_ID" 200
 fi
 do_case public GET "/vision/latest?device-id=$DEVICE_ID" "200,404"
-do_case public POST /streaming/token 200 -H 'Content-Type: application/json' \
-  --data '{"device_id":"'"$DEVICE_ID"'","role":"subscriber","identity":"dogan-test-sub-public"}'
-do_case public POST /webrtc/session 200 -H 'Content-Type: application/json' \
-  --data '{"device_id":"'"$DEVICE_ID"'"}'
 do_case public POST /auth/logout 204
 
 # Public mutating calls limited to test device (telemetry already posted internally)
@@ -635,42 +602,6 @@ else
 fi
 
 # =====================================================================
-log "===== MediaMTX public WebRTC/HLS ====="
-
-call GET "$HLS_PUBLIC/"
-record streaming GET "$HLS_PUBLIC/" "$LAST_STATUS" "$LAST_MS" "200,301,302,404" INFO "public HLS root reachable; ct=$LAST_CT body=$(preview "$LAST_BODY")"
-
-if [[ -n "$STREAM_TOKEN_URL" ]]; then
-  call GET "$STREAM_TOKEN_URL"
-  record streaming GET "$STREAM_TOKEN_URL" "$LAST_STATUS" "$LAST_MS" "any" INFO "WHEP endpoint reachable without SDP offer; status=$LAST_STATUS"
-fi
-
-# =====================================================================
-log "===== dogan-turn TURN (443/TLS) ====="
-
-TURN_HOST="${DOGAN_TURN_HOST:-dogan-turn.xaigrok.ir}"
-VERIFY_PY="$SCRIPT_DIR/verify-dogan-turn.py"
-if [[ -f "$VERIFY_PY" ]]; then
-  TURN_SECRET="$(docker exec dogan-api printenv DOGAN_TURN_SECRET 2>/dev/null || true)"
-  set +e
-  VERIFY_OUT="$(DOGAN_TURN_SECRET="$TURN_SECRET" python3 "$VERIFY_PY" --host "$TURN_HOST" 2>&1)"
-  VERIFY_RC=$?
-  set -e
-  printf '%s\n' "$VERIFY_OUT" >&2
-  printf '%s\n' "$VERIFY_OUT" > "$OUT_DIR/verify-dogan-turn.txt"
-  VERIFY_MS="$(python3 -c 'print(0)')"
-  if [[ "$VERIFY_RC" -eq 0 ]]; then
-    record turn verify "$TURN_HOST" 200 "$VERIFY_MS" 200 OK "TLS + TURN allocate (scripts/verify-dogan-turn.py)"
-  elif [[ "$VERIFY_RC" -eq 2 ]]; then
-    record turn verify "$TURN_HOST" 000 "$VERIFY_MS" 200 FAIL "TLS/SNI only failed; does not prove ICE — see verify-dogan-turn.txt"
-  else
-    record turn verify "$TURN_HOST" 000 "$VERIFY_MS" 200 FAIL "TURN allocate failed (rc=$VERIFY_RC); TLS may still pass — see verify-dogan-turn.txt"
-  fi
-else
-  record turn verify "$TURN_HOST" 000 0 "any" INFO "verify-dogan-turn.py missing next to this script"
-fi
-
-# =====================================================================
 log "===== docker logs (last 100) ====="
 docker logs --tail 100 dogan-api > "$OUT_DIR/dogan-api.logs" 2>&1 || true
 # redact possible tokens in logs
@@ -710,15 +641,14 @@ if ep_file.exists():
 # from router / docs (hardcoded expected set)
 docs = [
     ("POST","/auth"),("POST","/auth/login"),("GET","/auth/me"),("POST","/auth/logout"),
-    ("GET","/endpoints"),("GET","/health"),("POST","/mediamtx/auth"),
+    ("GET","/endpoints"),("GET","/health"),
     ("POST","/telemetry"),("POST","/frame"),("GET","/last-frame"),("GET","/frame/image"),
     ("POST","/device-metrics"),("GET","/device-metrics"),
     ("POST","/actions"),("GET","/actions/pending"),("PUT","/actions/:id/ack"),
     ("GET","/settings"),("PUT","/settings"),("PATCH","/settings"),
     ("GET","/sounds"),("GET","/sounds/:id"),
     ("POST","/diagnostic-audio"),
-    ("GET","/webrtc/connections"),("POST","/streaming/token"),("POST","/webrtc/session"),
-    ("GET","/devices"),("GET","/devices/:id/stream"),("GET","/devices/:id/telemetry"),
+    ("GET","/devices"),("GET","/devices/:id/telemetry"),
     ("GET","/devices/:id/metrics"),("POST","/devices/:id/capture"),
     ("GET","/images"),("GET","/images/:id"),
 ]
@@ -779,8 +709,6 @@ a("- **Internal (from T3):** `http://127.0.0.1:6080/dogan/api/v1` (docker publis
 a("- **Public API host:** `https://dogan-api.xaigrok.ir/dogan/api/v1` — HAProxy SNI/`Host` `dogan-api.xaigrok.ir` → backend `dogan-api:8080`. Cloudflare sits in front (cf-ray / server: cloudflare). **This public route works.**")
 a("- **Public web UI host:** `https://dogan.xaigrok.ir` — HAProxy → `dogan-webui:80`. Nginx is a static SPA (`try_files ... /index.html`). There is **no** path-based proxy of `/dogan/api/v1` on this host, so `https://dogan.xaigrok.ir/dogan/api/v1/health` returns the SPA `index.html`, not the API. This is expected given current routing.")
 a("- **How the web UI reaches the API:** `app-config.json` in the webui container has `apiBaseUrl: https://dogan-api.xaigrok.ir/dogan/api/v1`. Nginx has no API reverse-proxy.")
-a("- **MediaMTX:** HAProxy `dogan-media.xaigrok.ir` → `mediamtx:8889` for WHIP/WHEP and `dogan-hls.xaigrok.ir` → `mediamtx:8888` for HLS. Public URL env `https://dogan-media.xaigrok.ir`. On T3, relay media is **TURN on 443** (`dogan-turn.xaigrok.ir`); only ICE `8189/udp` and `8189/tcp` are published on the host.")
-a("- **TURN verification:** `scripts/verify-dogan-turn.py` — level 1 TLS/SNI, level 2 TURN allocate (`turnutils_uclient`). That does **not** prove WebRTC ICE; level 3 is Watchman `mediaTrack published` + WebUI Play.")
 a("")
 a("## Credentials (values not printed)")
 a("")
@@ -870,10 +798,6 @@ PY
   echo "OPENCODE_GO_BASE_URL: $OPENCODE_BASE"
   echo "OPENCODE_GO_MODEL: $OPENCODE_MODEL"
   echo "DOGAN_CORS_ALLOWED_ORIGINS: $CORS_ORIGINS"
-  echo "DOGAN_MEDIAMTX_WEBRTC_PUBLIC_URL: $MTX_WEBRTC_PUB"
-  echo "DOGAN_MEDIAMTX_HLS_PUBLIC_URL: $MTX_HLS_PUB"
-  echo "DOGAN_TURN_DOMAIN: $TURN_DOMAIN"
-  echo "DOGAN_TURN_SECRET present: $TURN_SECRET_SET"
   echo "DOGAN_DEVICE_API_KEY present: $([[ -n "$DEVICE_API_KEY" ]] && echo yes || echo no) len=$(printf '%s' "$DEVICE_API_KEY" | wc -c)"
   echo "DOGAN_EMBEDDED_API_TOKEN present: $([[ -n "$EMBEDDED_TOKEN" ]] && echo yes || echo no) len=$(printf '%s' "$EMBEDDED_TOKEN" | wc -c)"
 } > "$OUT_DIR/CREDENTIALS.txt"
