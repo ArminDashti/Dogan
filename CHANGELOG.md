@@ -1,5 +1,14 @@
 # Changelog
 
+## 4.0.2
+
+### Fixed
+- **Local Docker:** `dogan rebuild` now builds each stack from its own project
+  directory before recreating containers. Previously a single combined
+  `compose up --build` resolved the WebUI's `build.context: .` against the API
+  directory, so `dogan-webui:latest` was built from the API source and the
+  WebUI container ran the Go server instead of nginx.
+
 ## 4.0.1
 
 ### Changed
