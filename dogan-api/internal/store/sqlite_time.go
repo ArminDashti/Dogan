@@ -71,8 +71,6 @@ func rewriteLegacySQLiteTimestamps(database *sql.DB) error {
 	}{
 		{"android_telemetry", "recorded_at"},
 		{"android_telemetry", "received_at"},
-		{"webrtc_connections", "connected_at"},
-		{"webrtc_connections", "disconnected_at"},
 		{"stored_images", "captured_at"},
 		{"stored_images", "received_at"},
 		{"login_logs", "attempted_at"},

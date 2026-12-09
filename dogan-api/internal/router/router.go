@@ -8,7 +8,6 @@ import (
 	"github.com/dogan/dogan-server/internal/config"
 	"github.com/dogan/dogan-server/internal/cvclient"
 	"github.com/dogan/dogan-server/internal/handlers"
-	"github.com/dogan/dogan-server/internal/mediamtx"
 	"github.com/dogan/dogan-server/internal/middleware"
 	"github.com/dogan/dogan-server/internal/store"
 	"github.com/gin-contrib/cors"
@@ -40,26 +39,6 @@ func New(applicationConfig config.Config) *gin.Engine {
 
 	tokenIssuer := auth.NewTokenIssuer(applicationConfig.JWTSecret, applicationConfig.TokenTTL)
 
-	streamTokenSecret := applicationConfig.StreamTokenSecret
-	if streamTokenSecret == "" {
-		streamTokenSecret = applicationConfig.JWTSecret
-	}
-	streamTokenIssuer := mediamtx.NewTokenIssuer(mediamtx.Config{
-		WebRTCPublicURL: applicationConfig.StreamingWebRTCURL,
-		HLSPublicURL:    applicationConfig.StreamingHLSURL,
-		APIURL:          applicationConfig.MediaMTXAPIURL,
-		TokenSecret:     streamTokenSecret,
-		TokenTTL:        applicationConfig.StreamTokenTTL,
-	})
-	iceOptions := mediamtx.IceServerOptions{
-		TurnDomain:      applicationConfig.TurnDomain,
-		TurnExternalTLS: applicationConfig.TurnExternalTLS,
-		TurnSecret:      applicationConfig.TurnSecret,
-		TurnTTL:         applicationConfig.TurnTTL,
-		ExtraURLs:       applicationConfig.IceServerURLs,
-	}
-	controlClient := mediamtx.NewControlClient(applicationConfig.MediaMTXAPIURL)
-
 	authHandler := handlers.NewAuthHandler(
 		tokenIssuer,
 		dataStore,
@@ -79,18 +58,8 @@ func New(applicationConfig config.Config) *gin.Engine {
 	settingsHandler := handlers.NewSettingsHandler(dataStore)
 	soundsHandler := handlers.NewSoundsHandler(applicationConfig.SoundsDir)
 	diagnosticAudioHandler := handlers.NewDiagnosticAudioHandler(dataStore, applicationConfig.AudioDir)
-	webrtcHandler := handlers.NewWebRTCHandler(dataStore, controlClient)
-	healthHandler := handlers.NewHealthHandler(
-		streamTokenIssuer,
-		applicationConfig.StreamingWebRTCURL,
-		applicationConfig.StreamingHLSURL,
-		applicationConfig.TurnDomain,
-	)
-	streamTokenHandler := handlers.NewStreamTokenHandler(streamTokenIssuer, dataStore, iceOptions)
-	mediaMTXAuthHandler := handlers.NewMediaMTXAuthHandler(streamTokenIssuer)
-	streamPublisherHandler := handlers.NewStreamPublisherHandler(streamTokenIssuer, applicationConfig.MediaMTXRTMPAddress)
-	webrtcSessionHandler := handlers.NewWebRTCSessionHandler(streamTokenIssuer, dataStore, dataStore, iceOptions)
-	devicesHandler := handlers.NewDevicesHandler(dataStore, streamTokenIssuer, dataStore, iceOptions)
+	healthHandler := handlers.NewHealthHandler()
+	devicesHandler := handlers.NewDevicesHandler(dataStore)
 	devicesWebHandler := handlers.NewDevicesWebHandler(dataStore, dataStore, dataStore, dataStore)
 
 	api := engine.Group("/dogan/api/v1")
@@ -99,9 +68,6 @@ func New(applicationConfig config.Config) *gin.Engine {
 		api.POST("/auth/login", authHandler.WebLogin)
 		api.GET("/endpoints", endpointsHandler.ListEndpoints)
 		api.GET("/health", healthHandler.GetHealth)
-		// MediaMTX authHTTPAddress hook: validates short-lived stream tokens (no bearer middleware).
-		api.POST("/mediamtx/auth", mediaMTXAuthHandler.Authorize)
-		api.GET("/stream/publish", streamPublisherHandler.Publish)
 
 		protected := api.Group("/")
 		protected.Use(middleware.RequireBearerToken(tokenIssuer, applicationConfig.EmbeddedAPIToken))
@@ -127,12 +93,8 @@ func New(applicationConfig config.Config) *gin.Engine {
 			protected.GET("/sounds", soundsHandler.ListSounds)
 			protected.GET("/sounds/:id", soundsHandler.GetSound)
 			protected.POST("/diagnostic-audio", diagnosticAudioHandler.SubmitDiagnosticAudio)
-			protected.GET("/webrtc/connections", webrtcHandler.ListConnections)
-			protected.POST("/streaming/token", streamTokenHandler.IssueToken)
-			protected.POST("/webrtc/session", webrtcSessionHandler.CreateSession)
 			protected.GET("/devices", devicesHandler.ListDevices)
 			protected.DELETE("/devices/:id", devicesHandler.DeleteDevice)
-			protected.GET("/devices/:id/stream", devicesHandler.GetDeviceStream)
 			protected.GET("/devices/:id/telemetry", devicesWebHandler.GetDeviceTelemetry)
 			protected.GET("/devices/:id/metrics", devicesWebHandler.GetDeviceMetrics)
 			protected.POST("/devices/:id/capture", devicesWebHandler.CaptureDeviceFrame)

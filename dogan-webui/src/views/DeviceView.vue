@@ -1,15 +1,14 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import AppLayout from '@/components/AppLayout.vue'
-import CameraPanel from '@/components/CameraPanel.vue'
 import ErrorAlert from '@/components/ErrorAlert.vue'
+import { captureDeviceFrame } from '@/services/api/capture'
 import { deleteDevice } from '@/services/api/devices'
 import { fetchLatestDeviceImage, revokeGalleryObjectUrls } from '@/services/api/gallery'
 import { formatTehranDateTime } from '@/utils/tehranTime'
-import { fetchWebRtcConnections } from '@/services/api/logs'
 import { getErrorMessage } from '@/services/api/errors'
 import { useSelectedDevice } from '@/composables/useSelectedDevice'
-import type { Device, GalleryImage, WebRtcConnection } from '@/types/api'
+import type { Device, GalleryImage } from '@/types/api'
 
 const POLL_MS = 5000
 const EMPTY_MESSAGE =
@@ -28,14 +27,11 @@ const {
 const errorMessage = ref<string | null>(null)
 const unpairingId = ref('')
 const lastImage = ref<GalleryImage | null>(null)
-const connections = ref<WebRtcConnection[]>([])
+const capturing = ref(false)
+const captureMessage = ref<string | null>(null)
 
 let pollTimer: ReturnType<typeof setInterval> | null = null
 let imageRequest = 0
-
-const deviceLogs = computed(() =>
-  connections.value.filter((entry) => entry.deviceId === selectedDeviceId.value),
-)
 
 const onlineCount = computed(
   () => devices.value.filter((device) => device.status === 'online').length,
@@ -94,7 +90,6 @@ function startPolling(): void {
   stopPolling()
   pollTimer = setInterval(() => {
     void refreshDevices()
-    void loadLogs()
     if (selectedDeviceId.value) {
       void loadLastImage(selectedDeviceId.value)
     }
@@ -131,17 +126,26 @@ async function loadLastImage(deviceId: string): Promise<void> {
   }
 }
 
-async function loadLogs(): Promise<void> {
+async function captureNow(): Promise<void> {
+  if (!selectedDeviceId.value || capturing.value) {
+    return
+  }
+  capturing.value = true
+  captureMessage.value = null
+  errorMessage.value = null
   try {
-    connections.value = await fetchWebRtcConnections(40)
-  } catch {
-    connections.value = []
+    const response = await captureDeviceFrame(selectedDeviceId.value)
+    captureMessage.value = `Capture requested at ${new Date(response.capturedAt).toLocaleTimeString()}.`
+    await loadLastImage(selectedDeviceId.value)
+  } catch (error) {
+    errorMessage.value = getErrorMessage(error, 'Unable to request a capture.')
+  } finally {
+    capturing.value = false
   }
 }
 
 async function refetch(): Promise<void> {
   await refreshDevices()
-  await loadLogs()
   if (selectedDeviceId.value) {
     await loadLastImage(selectedDeviceId.value)
   }
@@ -172,13 +176,12 @@ function selectDevice(device: Device): void {
 }
 
 watch(selectedDeviceId, (id) => {
+  captureMessage.value = null
   void loadLastImage(id)
-  void loadLogs()
 })
 
 onMounted(async () => {
   await loadSelectedDevice()
-  void loadLogs()
   startPolling()
 })
 
@@ -193,7 +196,7 @@ onUnmounted(() => {
   <AppLayout
     title="Device"
     kicker="operations / 01"
-    subtitle="Select a unit, watch its feed and read the last known field state."
+    subtitle="Select a unit, review its latest capture and read the last known field state."
     :scrollable="false"
   >
     <template #actions>
@@ -247,33 +250,55 @@ onUnmounted(() => {
         </div>
 
         <div class="cockpit-grid">
-          <section class="panel cockpit-stream">
+          <section class="panel cockpit-camera">
             <div class="panel-head">
               <div class="panel-head__main min-w-0">
                 <span class="dot dot--accent" aria-hidden="true" />
-                <span class="panel-label">Live feed</span>
+                <span class="panel-label">Camera</span>
                 <span class="truncate text-[0.8125rem] text-[var(--text)]">
                   {{ selectedDevice?.name || 'Selected device' }}
                 </span>
               </div>
-              <button
-                v-if="selectedDevice"
-                type="button"
-                class="btn btn--danger btn--sm cursor-pointer"
-                :disabled="unpairingId === selectedDevice.id"
-                @click="unpair(selectedDevice)"
-              >
-                {{ unpairingId === selectedDevice.id ? 'Unpairing…' : 'Unpair' }}
-              </button>
+              <div class="flex items-center gap-1.5">
+                <span v-if="lastImage" class="panel-meta">
+                  {{ formatTehranDateTime(lastImage.capturedAt) }}
+                </span>
+                <button
+                  type="button"
+                  class="btn btn--primary btn--sm cursor-pointer"
+                  :disabled="!selectedDevice || capturing"
+                  @click="captureNow"
+                >
+                  {{ capturing ? 'Capturing…' : 'Capture now' }}
+                </button>
+                <button
+                  v-if="selectedDevice"
+                  type="button"
+                  class="btn btn--danger btn--sm cursor-pointer"
+                  :disabled="unpairingId === selectedDevice.id"
+                  @click="unpair(selectedDevice)"
+                >
+                  {{ unpairingId === selectedDevice.id ? 'Unpairing…' : 'Unpair' }}
+                </button>
+              </div>
             </div>
-            <div class="min-h-0 flex-1 p-2">
-              <CameraPanel
-                v-if="selectedDevice"
-                fill
-                :device-id="selectedDevice.id"
-                :device-name="selectedDevice.name"
+            <div class="capture-body">
+              <img
+                v-if="lastImage"
+                class="capture-image"
+                :src="lastImage.url"
+                :alt="`Last camera image for ${selectedDevice?.name ?? selectedDeviceId}`"
               />
+              <p v-else class="p-4 text-center text-xs text-[var(--muted)]">
+                No image received yet. Press Capture now to request one.
+              </p>
             </div>
+            <p
+              v-if="captureMessage"
+              class="border-t border-[var(--border)] bg-[var(--live-soft)] px-3 py-2 font-mono text-[0.6875rem] text-[var(--live)]"
+            >
+              {{ captureMessage }}
+            </p>
           </section>
 
           <div class="cockpit-side">
@@ -312,44 +337,6 @@ onUnmounted(() => {
                   <p class="stat__value !text-[0.8rem]">{{ formatTehranDateTime(selectedDevice?.lastUpdate) }}</p>
                 </div>
               </div>
-            </section>
-
-            <section class="panel panel--flush flex min-h-0 flex-col">
-              <div class="panel-head">
-                <div class="panel-head__main">
-                  <span class="panel-label">Last capture</span>
-                </div>
-                <span v-if="lastImage" class="panel-meta">{{ formatTehranDateTime(lastImage.capturedAt) }}</span>
-              </div>
-              <div class="capture-body">
-                <img
-                  v-if="lastImage"
-                  class="capture-image"
-                  :src="lastImage.url"
-                  :alt="`Last camera image for ${selectedDevice?.name ?? selectedDeviceId}`"
-                />
-                <p v-else class="p-4 text-center text-xs text-[var(--muted)]">No image received yet</p>
-              </div>
-            </section>
-
-            <section class="panel panel--flush flex min-h-0 flex-col">
-              <div class="panel-head">
-                <div class="panel-head__main">
-                  <span class="panel-label">Session events</span>
-                </div>
-                <span class="panel-meta">{{ deviceLogs.length }}</span>
-              </div>
-              <ul v-if="deviceLogs.length > 0" class="event-list">
-                <li v-for="entry in deviceLogs" :key="entry.id" class="event-row">
-                  <span class="event-row__time mono">{{ formatTehranDateTime(entry.connectedAt) }}</span>
-                  <span class="event-row__status">
-                    <span class="dot" :class="{ 'dot--live': entry.status === 'connected' }" aria-hidden="true" />
-                    {{ entry.status }}
-                  </span>
-                  <span class="event-row__role mono">{{ entry.role }}</span>
-                </li>
-              </ul>
-              <p v-else class="p-4 text-center text-xs text-[var(--muted)]">No session events yet</p>
             </section>
           </div>
         </div>
@@ -442,7 +429,7 @@ onUnmounted(() => {
   min-height: 0;
 }
 
-.cockpit-stream {
+.cockpit-camera {
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -450,7 +437,7 @@ onUnmounted(() => {
 
 .cockpit-side {
   display: grid;
-  grid-template-rows: auto minmax(7rem, 1fr) minmax(6rem, 0.85fr);
+  grid-template-rows: auto;
   gap: 0.75rem;
   min-height: 0;
 }
@@ -479,60 +466,17 @@ onUnmounted(() => {
   object-fit: contain;
 }
 
-.event-list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  min-height: 0;
-  overflow-y: auto;
-}
-
-.event-row {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  padding: 0.42rem 0.85rem;
-  border-bottom: 1px solid var(--border);
-  font-size: 0.6875rem;
-}
-
-.event-row:last-child {
-  border-bottom: none;
-}
-
-.event-row__time {
-  color: var(--faint);
-  font-size: 0.625rem;
-  flex-shrink: 0;
-}
-
-.event-row__status {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  color: var(--muted);
-  text-transform: capitalize;
-}
-
-.event-row__role {
-  margin-left: auto;
-  color: var(--faint);
-  font-size: 0.5625rem;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
-}
-
 @media (max-width: 1180px) {
   .cockpit-grid {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .cockpit-stream {
+  .cockpit-camera {
     min-height: 52vh;
   }
 
   .cockpit-side {
-    grid-template-rows: auto minmax(10rem, 1fr) minmax(9rem, 1fr);
+    grid-template-rows: auto;
   }
 }
 </style>

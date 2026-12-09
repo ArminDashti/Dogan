@@ -24,7 +24,7 @@ Multi-mode Kotlin Android app for vehicle monitoring and driving assistance, bui
 4. Use the Settings tabs (Connectivity, Watchman, Copilot, General) to tune detection and intervals. Changes auto-save and push to the server when connected.
 5. Use **Diagnostics** to test internet reachability and server API health/authentication.
 
-The app uploads telemetry and camera stills to the API. It does not publish a live stream.
+The app uploads telemetry and camera stills to the API.
 
 ## Telemetry
 

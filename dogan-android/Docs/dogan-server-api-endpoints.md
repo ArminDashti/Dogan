@@ -27,14 +27,12 @@ JSON wire format is **snake_case** unless noted. Bearer token required except wh
 | GET | /sounds | Yes | Downloadable alert sounds for Android |
 | GET | /sounds/:id | Yes | Download sound file |
 | POST | /diagnostic-audio | Yes | Multipart cabin diagnostic WAV |
-| GET | /webrtc/connections | Yes | Recent WebRTC sessions (web / other publishers) |
-| POST | /streaming/token | Yes | Issue streaming token (web / other publishers) |
-| POST | /webrtc/session | Yes | Create MediaMTX WHIP publisher session (not used by Android) |
 | GET | /devices | Yes | List registered devices |
-| GET | /devices/:id/stream | Yes | WHEP subscriber credentials (web) |
+| DELETE | /devices/:id | Yes | Remove a device and its stored telemetry and frames |
 | GET | /devices/:id/telemetry | Yes | Live telemetry snapshot (web) |
 | GET | /devices/:id/metrics | Yes | Metrics history for charts (web) |
 | POST | /devices/:id/capture | Yes | Queue capture; return latest frame |
+| GET | /devices/:id/last-image | Yes | Latest stored frame metadata for a device |
 | GET | /images | Yes | Gallery image list |
 | GET | /images/:id | Yes | Download gallery image |
 
@@ -44,7 +42,6 @@ JSON wire format is **snake_case** unless noted. Bearer token required except wh
 |---------|-----------|-----|
 | Dogan API | `8090` (`DOGAN_API_PORT`) | container listens on `8080` |
 | Dogan Web | `8092` (`DOGAN_WEB_PORT`) | — |
-| MediaMTX WebRTC | `8889` | public `http://host:8889` (web playback; not used by Android) |
 
 - **Web:** `VITE_API_BASE_URL` = `http://host:8090/dogan/api/v1`
 - **Android:** server base URL must include `/dogan` (e.g. `http://host:8090/dogan`); client appends `/api/v1/...`

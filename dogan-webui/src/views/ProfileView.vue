@@ -56,9 +56,9 @@ const initials = computed(() => userInitials(authStore.user))
           <div class="settings-row">
             <div>
               <p class="settings-row__label">Sections</p>
-              <p class="settings-row__help">Device, Stream, Gallery, Metrics, Logs, Settings.</p>
+              <p class="settings-row__help">Device, Gallery, Metrics, Logs, Settings.</p>
             </div>
-            <span class="mono text-[0.6875rem] text-[var(--muted)]">06</span>
+            <span class="mono text-[0.6875rem] text-[var(--muted)]">05</span>
           </div>
         </div>
       </section>
@@ -67,8 +67,7 @@ const initials = computed(() => userInitials(authStore.user))
         <div class="section-label mb-2">About</div>
         <div class="panel p-4 text-sm leading-relaxed text-[var(--muted)]">
           <p>
-            Dogan monitors edge devices, live streams and telemetry from one control center.
-            Camera feeds run over MediaMTX with WebRTC and HLS.
+            Dogan monitors edge devices, camera captures and telemetry from one control center.
           </p>
           <p class="mt-3">
             <a

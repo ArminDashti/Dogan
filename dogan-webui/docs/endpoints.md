@@ -12,7 +12,7 @@ Canonical contract (shared with Android + server): see `dogan-server/endpoints.m
 | GET | `/devices` | Yes | List devices (name, location, status) |
 | GET | `/devices/:id/metrics` | Yes | Temperature + noise history |
 | GET | `/devices/:id/telemetry` | Yes | Live telemetry snapshot |
-| GET | `/devices/:id/stream` | Yes | WHEP/HLS stream credentials |
+| GET | `/devices/:id/last-image` | Yes | Latest camera capture |
 | POST | `/devices/:id/capture` | Yes | Trigger frame capture on device |
 | GET | `/images` | Yes | Gallery images |
 | GET | `/settings` | Yes | Web user preferences |
@@ -29,10 +29,6 @@ All responses and request bodies use **snake_case**. Service layer maps to camel
 ### Capture
 
 `image_id`, `url` (optional), `captured_at`
-
-### Stream
-
-`device_id`, `token`, `url`, `whep_url`, `hls_url`, `path`, `room`, `identity`, `expires_at`, `ice_servers`, `url_warnings`
 
 ### Settings
 

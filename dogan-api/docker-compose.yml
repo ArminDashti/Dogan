@@ -1,42 +1,6 @@
 name: dogan
 
 services:
-  dogan-mediamtx:
-    image: bluenviron/mediamtx:1.21.4
-    container_name: dogan-mediamtx
-    volumes:
-      - ./mediamtx.yml:/mediamtx.yml:ro
-    networks:
-      - t3-net
-    restart: "no"
-    expose:
-      - "8889"
-      - "8888"
-      - "1935"
-      - "9997"
-    ports:
-      - "8889:8889"
-      - "8888:8888"
-
-  dogan-turn:
-    image: coturn/coturn:4.19
-    container_name: dogan-turn
-    command:
-      - --listening-port=5349
-      - --no-tls
-      - --fingerprint
-      - --realm=dogan-turn.xaigrok.ir
-      - --no-cli
-      - --min-port=49160
-      - --max-port=49200
-      - --use-auth-secret
-      - --static-auth-secret=${DOGAN_TURN_SECRET:-dogan-dev-turn-secret}
-    networks:
-      - t3-net
-    restart: "no"
-    expose:
-      - "5349"
-
   dogan-cv:
     build:
       context: ../dogan-cv
@@ -65,10 +29,6 @@ services:
     image: ${API_IMAGE_TAG:-dogan-api:latest}
     container_name: dogan-api
     depends_on:
-      dogan-mediamtx:
-        condition: service_started
-      dogan-turn:
-        condition: service_started
       dogan-cv:
         condition: service_started
     expose:
@@ -85,17 +45,6 @@ services:
       DOGAN_TOKEN_TTL: ${DOGAN_TOKEN_TTL:-86400}
       DOGAN_DATABASE_URL: file:/data/dogan.db
       DOGAN_FRAMES_DIR: /data/frames
-      DOGAN_MEDIAMTX_WEBRTC_PUBLIC_URL: ${DOGAN_MEDIAMTX_WEBRTC_PUBLIC_URL:-http://localhost:8889}
-      DOGAN_MEDIAMTX_HLS_PUBLIC_URL: ${DOGAN_MEDIAMTX_HLS_PUBLIC_URL:-http://localhost:8888}
-      DOGAN_MEDIAMTX_API_URL: ${DOGAN_MEDIAMTX_API_URL:-http://dogan-mediamtx:9997}
-      DOGAN_MEDIAMTX_RTMP_ADDRESS: ${DOGAN_MEDIAMTX_RTMP_ADDRESS:-dogan-mediamtx:1935}
-      DOGAN_STREAM_TOKEN_SECRET: ${DOGAN_STREAM_TOKEN_SECRET:-}
-      DOGAN_STREAM_TOKEN_TTL: ${DOGAN_STREAM_TOKEN_TTL:-3600}
-      DOGAN_TURN_DOMAIN: ${DOGAN_TURN_DOMAIN:-}
-      DOGAN_TURN_EXTERNAL_TLS: ${DOGAN_TURN_EXTERNAL_TLS:-true}
-      DOGAN_TURN_SECRET: ${DOGAN_TURN_SECRET:-dogan-dev-turn-secret}
-      DOGAN_TURN_TTL: ${DOGAN_TURN_TTL:-86400}
-      DOGAN_ICE_SERVER_URLS: ${DOGAN_ICE_SERVER_URLS:-}
       DOGAN_CORS_ALLOWED_ORIGINS: ${DOGAN_CORS_ALLOWED_ORIGINS:-http://localhost:30808,http://127.0.0.1:30808,http://localhost:8083,https://dogan.xaigrok.ir}
       DOGAN_CV_URL: ${DOGAN_CV_URL:-http://dogan-cv:8090}
     volumes:

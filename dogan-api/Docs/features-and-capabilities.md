@@ -8,7 +8,7 @@ This document describes what Dogan Server can do today, what works only partiall
 
 ### Camera snapshot monitoring
 
-Devices can upload still images from their cameras. The server stores each image and always knows which is the **most recent** image for each device. Operators or client apps can request that latest snapshot to see what a device’s camera is showing without starting a live stream.
+Devices can upload still images from their cameras. The server stores each image and always knows which is the **most recent** image for each device. Operators or client apps can request that latest snapshot to see what a device’s camera is showing.
 
 **Business value:** Quick status checks, thumbnail previews, and a fallback when live video is unavailable or unnecessary.
 
@@ -26,14 +26,6 @@ The server keeps the **latest reading** per device so operators can see current 
 
 **Business value:** Spot devices with low battery, poor connectivity, overheating, or resource problems before they fail completely.
 
-### Live video streaming
-
-Authorized users can open a **real-time video feed** from a device. Each device has its own dedicated viewing channel. Multiple viewers can watch the same device at the same time.
-
-Devices act as video sources; viewers receive the stream. This is suitable for situations where a still image is not enough — live supervision, incident response, or detailed inspection.
-
-**Business value:** Real-time visibility without building custom video infrastructure.
-
 ### Secure access
 
 The system requires authentication for sensitive operations. Two access paths exist:
@@ -41,7 +33,7 @@ The system requires authentication for sensitive operations. Two access paths ex
 - **Embedded access for apps and devices** — Client applications and field devices use a pre-configured secure token built into the app. This is the primary path for day-to-day device and viewer access.
 - **Administrator login** — A username-and-password sign-in for operators or an admin interface, producing a time-limited session (default: 24 hours).
 
-**Business value:** Only authorized apps, devices, and people can access device data and streams.
+**Business value:** Only authorized apps, devices, and people can access device data and captures.
 
 ### Automatic device registration
 

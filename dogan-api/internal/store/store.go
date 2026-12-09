@@ -45,11 +45,6 @@ type SettingsStore interface {
 	GetSettings(platform string) ([]models.AppSettingRecord, error)
 }
 
-type WebRTCStore interface {
-	SaveConnection(connection models.WebRTCConnectionRecord) (models.WebRTCConnectionRecord, error)
-	ListConnections(deviceID string, limit int) ([]models.WebRTCConnectionRecord, error)
-}
-
 type DeviceStore interface {
 	ListDevices() ([]models.DeviceListItem, error)
 	GetDeviceName(deviceID string) (string, error)

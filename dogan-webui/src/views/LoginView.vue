@@ -79,11 +79,7 @@ async function handleSubmit(): Promise<void> {
       <dl class="login__spec">
         <div>
           <dt>Sections</dt>
-          <dd>06</dd>
-        </div>
-        <div>
-          <dt>Protocol</dt>
-          <dd>WHEP · HLS</dd>
+          <dd>05</dd>
         </div>
         <div>
           <dt>Region</dt>
@@ -109,7 +105,7 @@ async function handleSubmit(): Promise<void> {
           Operator sign-in
         </h2>
         <p class="mt-1.5 text-sm text-[var(--muted)]">
-          Authenticate to reach devices, streams and telemetry.
+          Authenticate to reach devices, captures and telemetry.
         </p>
 
         <form class="mt-7 space-y-4" @submit.prevent="handleSubmit">

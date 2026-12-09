@@ -1,6 +1,6 @@
 # Dogan Web
 
-Vue 3 SPA for monitoring Dogan edge devices: sign in, view live telemetry, control camera streams via MediaMTX WHEP/HLS, browse captured images, and manage preferences.
+Vue 3 SPA for monitoring Dogan edge devices: sign in, view live telemetry, request camera captures, browse captured images, and manage preferences.
 
 ## Stack
 
@@ -8,8 +8,7 @@ Vue 3 SPA for monitoring Dogan edge devices: sign in, view live telemetry, contr
 - Vue Router + Pinia (auth session)
 - Tailwind CSS
 - Bricolage Grotesque + IBM Plex Mono (Google Fonts)
-- Browser WHEP client with HLS fallback for MediaMTX streams
-- PWA via `vite-plugin-pwa` (installable; static asset precache; API/WebRTC/HLS stay network-only)
+- PWA via `vite-plugin-pwa` (installable; static asset precache; API calls stay network-only)
 
 ## Entry points
 
@@ -24,6 +23,5 @@ Vue 3 SPA for monitoring Dogan edge devices: sign in, view live telemetry, contr
 ## Primary flow
 
 1. User signs in at `/login`.
-2. Dashboard at `/dashboard` shows device telemetry and embedded camera controls.
-3. Dedicated stream page at `/stream` reuses the same camera panel.
-4. Gallery and settings available via sidebar navigation.
+2. Device at `/device` shows device telemetry, the latest capture, and a capture control.
+3. Gallery and settings available via sidebar navigation.

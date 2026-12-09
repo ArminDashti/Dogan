@@ -153,11 +153,10 @@ After any change, always:
 ## Learned User Preferences
 
 - Android settings other than Copilot come from the server. Copilot settings stay on the device. App sections are Copilot, Watchman, Settings, Logs, and Test. Sign-in is baked into the APK with username `dogan`; do not record the password.
-- Verify Android against the API and MediaMTX WHIP publish on the emulator over the real network path. A LAN-only check is not enough. Confirm WHEP/HLS playback and image POST before calling the test done.
+- Verify Android against the API on the emulator over the real network path. A LAN-only check is not enough. Confirm telemetry, image POST, and API auth before calling the test done.
 
 ## Learned Workspace Facts
 
-- Local Docker is five containers: `dogan-api`, `dogan-cv`, `dogan-webui`, `dogan-mediamtx`, and `dogan-turn`. `dogan-cv` processes images.
+- Local Docker is three containers: `dogan-api`, `dogan-cv`, and `dogan-webui`. `dogan-cv` processes images.
 - Production Dogan WebUI is `https://dogan.xaigrok.ir/` (Irancell T3).
-- Android Watchman publishes over WHIP to MediaMTX only through the TURN relay on TCP 443 (`turns://dogan-turn.xaigrok.ir:443?transport=tcp`), served by the `dogan-turn` coturn container; WHIP/WHEP host is `dogan-media.xaigrok.ir`. Direct UDP is not the production path (unverified (post-migration)).
 - On this PC, Gradle 9.3.1 builds require JDK 17 plus `ANDROID_HOME` and `ANDROID_SDK_ROOT`; `local.properties` alone did not resolve the SDK in this shell. Verified with `JAVA_HOME=C:\Program Files\Microsoft\jdk-17.0.21.21-hotspot`, `ANDROID_HOME=C:\Users\armin\AppData\Local\Android\Sdk`, and `ANDROID_SDK_ROOT=%ANDROID_HOME%`.

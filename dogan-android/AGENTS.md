@@ -22,7 +22,7 @@
 - Telemetry includes `ambient_light_lux`, `cpu_usage_percent`, `ram_usage_percent`
 - SSL cert issues log warnings and use permissive trust for self-hosted servers
 - Local Docker: API **8090**; Android `http://<host-ip>:8090/dogan`
-- Android UI is Jetpack Compose under `app/src/main/java/com/dogan/ui/` (Cursor Dark tokens in `ui/theme/Theme.kt`); the app has no streaming publisher, stream settings or stream status
+- Android UI is Jetpack Compose under `app/src/main/java/com/dogan/ui/` (Cursor Dark tokens in `ui/theme/Theme.kt`); the app has no live-video publisher or stream settings
 - While connected, `ServerSettingsSync` polls `GET /api/v1/settings` every sync interval (default 15s)
 - `CaptureService` runs when mode ≠ OFF; Watchman uses motion/sound alerts (no on-device OD AI)
 - Section Logs filter by mode/area; main Logs shows all

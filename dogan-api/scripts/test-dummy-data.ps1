@@ -47,10 +47,10 @@ function Invoke-DoganRequest {
 
 Write-Host "Testing dogan-server at $BaseUrl" -ForegroundColor Cyan
 
-Write-Host '[1/15] GET /health'
+Write-Host '[1/12] GET /health'
 Invoke-DoganRequest -Method GET -Path '/health' | Out-Null
 
-Write-Host '[2/15] POST /auth (admin)'
+Write-Host '[2/12] POST /auth (admin)'
 $authJson = Invoke-DoganRequest -Method POST -Path '/auth' -Body @{
     username = $username
     password = $password
@@ -64,7 +64,7 @@ $deviceHeaders = @{
     Authorization = "Bearer $EmbeddedToken"
 }
 
-Write-Host '[3/15] POST /auth (device api_key)'
+Write-Host '[3/12] POST /auth (device api_key)'
 $deviceAuthJson = Invoke-DoganRequest -Method POST -Path '/auth' -Body @{
     api_key = 'dogan-dev-key'
 }
@@ -72,23 +72,23 @@ if ($deviceAuthJson.token -ne $EmbeddedToken) {
     throw 'Expected /auth with api_key to return embedded API token'
 }
 
-Write-Host '[4/15] POST /frame'
+Write-Host '[4/12] POST /frame'
 $tinyJpegBase64 = '/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//AP//AP//AP//AP//AP//AP//AP//AP//AP//AP//AP//AP//AP//AP//AP//AP//AP//AP//AP//AP//AP//AP//2wBDAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQH/wAARCAABAAEDAREAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAb/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFQEBAQAAAAAAAAAAAAAAAAAAAAX/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIRAxEAPwCdABmX/9k='
 Invoke-DoganRequest -Method POST -Path '/frame' -Headers $deviceHeaders -Body @{
     device_id  = 'test-device'
     image_data = $tinyJpegBase64
 } | Out-Null
 
-Write-Host '[5/15] GET /last-frame'
+Write-Host '[5/12] GET /last-frame'
 Invoke-DoganRequest -Method GET -Path '/last-frame?device-id=test-device' -Headers $authHeaders | Out-Null
 
-Write-Host '[6/15] GET /frame/image'
+Write-Host '[6/12] GET /frame/image'
 $imageResponse = Invoke-DoganRequest -Method GET -Path '/frame/image?device-id=test-device' -Headers $authHeaders -RawResponse
 if ($imageResponse.Headers['Content-Type'] -notmatch 'image') {
     throw 'Expected image content type from /frame/image'
 }
 
-Write-Host '[7/15] POST /device-metrics'
+Write-Host '[7/12] POST /device-metrics'
 Invoke-DoganRequest -Method POST -Path '/device-metrics' -Headers $deviceHeaders -Body @{
     device_id             = 'test-device'
     battery_level_percent = 87.5
@@ -99,10 +99,10 @@ Invoke-DoganRequest -Method POST -Path '/device-metrics' -Headers $deviceHeaders
     longitude             = 51.3890
 } | Out-Null
 
-Write-Host '[8/15] GET /device-metrics'
+Write-Host '[8/12] GET /device-metrics'
 Invoke-DoganRequest -Method GET -Path '/device-metrics?device-id=test-device' -Headers $authHeaders | Out-Null
 
-Write-Host '[9/15] POST /actions'
+Write-Host '[9/12] POST /actions'
 $actionJson = Invoke-DoganRequest -Method POST -Path '/actions' -Headers $authHeaders -Body @{
     device_id   = 'test-device'
     action_type = 'ping'
@@ -110,10 +110,10 @@ $actionJson = Invoke-DoganRequest -Method POST -Path '/actions' -Headers $authHe
 }
 $actionId = $actionJson.id
 
-Write-Host '[10/15] GET /actions/pending'
+Write-Host '[10/12] GET /actions/pending'
 Invoke-DoganRequest -Method GET -Path '/actions/pending?device-id=test-device' -Headers $deviceHeaders | Out-Null
 
-Write-Host '[11/15] PUT /settings and GET /settings'
+Write-Host '[11/12] PUT /settings and GET /settings'
 Invoke-DoganRequest -Method PUT -Path '/settings' -Headers $authHeaders -Body @{
     platform = 'web'
     key      = 'theme'
@@ -121,23 +121,8 @@ Invoke-DoganRequest -Method PUT -Path '/settings' -Headers $authHeaders -Body @{
 } | Out-Null
 Invoke-DoganRequest -Method GET -Path '/settings?platform=web' -Headers $authHeaders | Out-Null
 
-Write-Host '[12/15] POST /streaming/token'
-Invoke-DoganRequest -Method POST -Path '/streaming/token' -Headers $authHeaders -Body @{
-    device_id = 'test-device'
-    role      = 'subscriber'
-} | Out-Null
-
-Write-Host '[13/15] POST /webrtc/session'
-Invoke-DoganRequest -Method POST -Path '/webrtc/session' -Headers $deviceHeaders -Body @{
-    device_id = 'test-device'
-} | Out-Null
-
-Write-Host '[14/15] GET /devices and GET /devices/:id/stream'
+Write-Host '[12/12] GET /devices'
 Invoke-DoganRequest -Method GET -Path '/devices' -Headers $authHeaders | Out-Null
-Invoke-DoganRequest -Method GET -Path '/devices/test-device/stream' -Headers $authHeaders | Out-Null
-
-Write-Host '[15/15] GET /webrtc/connections'
-Invoke-DoganRequest -Method GET -Path '/webrtc/connections?device-id=test-device' -Headers $authHeaders | Out-Null
 
 Write-Host "Acknowledging action $actionId"
 Invoke-DoganRequest -Method PUT -Path "/actions/$actionId/ack" -Headers $deviceHeaders -Body @{
