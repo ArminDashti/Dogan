@@ -1,5 +1,16 @@
 # Changelog
 
+## API 3.3.0
+
+### Added
+- **Object detection in vision analysis:** `POST /vision/analyze` and
+  `GET /vision/latest` now return `detections` — objects the vision model
+  found in the frame, each `{label, confidence, box}` with box coordinates
+  normalized to 0–1000 of image width/height. The default CV prompt asks the
+  model for people/vehicles as JSON; plain-text replies still work and return
+  an empty list. Detections are stored with the analysis record.
+  API `3.3.0`; WebUI and Android unchanged.
+
 ## WebUI 1.2.0
 
 ### Added

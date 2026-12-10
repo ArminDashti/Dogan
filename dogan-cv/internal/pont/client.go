@@ -15,7 +15,7 @@ import (
 const (
 	defaultBaseURL = "https://pont.xaigrok.ir/api/v1"
 	defaultModel   = "opencodego-glm-5.3-flash"
-	defaultPrompt  = "Describe this camera image briefly. Note people, vehicles, hazards, or anything unusual."
+	defaultPrompt  = "Detect the objects in this camera image, especially people and vehicles. Reply with ONLY a JSON object, no markdown: {\"analysis\":\"<one brief sentence about the scene>\",\"detections\":[{\"label\":\"<object>\",\"confidence\":<0 to 1>,\"box\":{\"x_min\":<0-1000>,\"y_min\":<0-1000>,\"x_max\":<0-1000>,\"y_max\":<0-1000>}}]}. Box coordinates are integers normalized to 0-1000 of image width/height; x_min/y_min is the top-left corner, x_max/y_max the bottom-right. List every visible person and vehicle; if there are none, detections is an empty array."
 	defaultTimeout = 60 * time.Second
 )
 
@@ -119,7 +119,7 @@ func (client *Client) AnalyzeImage(ctx context.Context, imageBytes []byte, mimeT
 	dataURL := fmt.Sprintf("data:%s;base64,%s", mimeType, base64.StdEncoding.EncodeToString(imageBytes))
 	payload := chatRequest{
 		Model:     client.model,
-		MaxTokens: 512,
+		MaxTokens: 1024,
 		Messages: []chatMessage{{
 			Role: "user",
 			Content: []contentPart{

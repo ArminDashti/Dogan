@@ -77,10 +77,15 @@ func (handler *VisionHandler) GetLatest(context *gin.Context) {
 		return
 	}
 
+	detections := record.Detections
+	if detections == nil {
+		detections = []models.Detection{}
+	}
 	response := models.VisionAnalyzeResponse{
 		DeviceID:   record.DeviceID,
 		Model:      record.Model,
 		Analysis:   record.Analysis,
+		Detections: detections,
 		AnalyzedAt: record.AnalyzedAt,
 	}
 	if record.ImageID != nil {
@@ -139,6 +144,23 @@ func (handler *VisionHandler) resolveImage(payload models.VisionAnalyzeRequest) 
 	return imageBytes, strings.TrimSpace(payload.DeviceID), nil, nil
 }
 
+func convertDetections(detections []cvclient.Detection) []models.Detection {
+	converted := make([]models.Detection, 0, len(detections))
+	for _, detection := range detections {
+		converted = append(converted, models.Detection{
+			Label:      detection.Label,
+			Confidence: detection.Confidence,
+			Box: models.BoundingBox{
+				XMin: detection.Box.XMin,
+				YMin: detection.Box.YMin,
+				XMax: detection.Box.XMax,
+				YMax: detection.Box.YMax,
+			},
+		})
+	}
+	return converted
+}
+
 func (handler *VisionHandler) analyzeAndStore(ctx context.Context, deviceID string, imageID *int64, imageBytes []byte, prompt string) (models.VisionAnalyzeResponse, error) {
 	sessionID := "dogan-vision"
 	if deviceID != "" {
@@ -154,6 +176,7 @@ func (handler *VisionHandler) analyzeAndStore(ctx context.Context, deviceID stri
 		DeviceID:   deviceID,
 		Model:      result.Model,
 		Analysis:   result.Analysis,
+		Detections: convertDetections(result.Detections),
 		AnalyzedAt: time.Now().UTC(),
 	}
 	if imageID != nil {
@@ -170,6 +193,7 @@ func (handler *VisionHandler) analyzeAndStore(ctx context.Context, deviceID stri
 		Model:      response.Model,
 		Prompt:     result.Prompt,
 		Analysis:   result.Analysis,
+		Detections: response.Detections,
 		AnalyzedAt: response.AnalyzedAt,
 	}
 	saved, err := handler.visionStore.SaveVisionAnalysis(record)

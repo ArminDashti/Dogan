@@ -105,6 +105,7 @@ CREATE TABLE IF NOT EXISTS vision_analyses (
 	model TEXT NOT NULL,
 	prompt TEXT NOT NULL DEFAULT '',
 	analysis TEXT NOT NULL,
+	detections TEXT NOT NULL DEFAULT '[]',
 	analyzed_at TEXT NOT NULL
 );
 
@@ -147,12 +148,17 @@ CREATE TABLE IF NOT EXISTS vision_analyses (
 	model TEXT NOT NULL,
 	prompt TEXT NOT NULL DEFAULT '',
 	analysis TEXT NOT NULL,
+	detections TEXT NOT NULL DEFAULT '[]',
 	analyzed_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_vision_analyses_device_analyzed_at
 	ON vision_analyses (device_id, analyzed_at DESC);
 `); err != nil {
 		return fmt.Errorf("ensure vision_analyses: %w", err)
+	}
+
+	if err := addColumnIfMissing(database, "vision_analyses", "detections", "TEXT NOT NULL DEFAULT '[]'"); err != nil {
+		return err
 	}
 
 	if err := rewriteLegacySQLiteTimestamps(database); err != nil {

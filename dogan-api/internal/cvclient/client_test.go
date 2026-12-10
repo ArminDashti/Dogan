@@ -16,7 +16,7 @@ func TestSaveFrameAndAnalyze(t *testing.T) {
 			writer.WriteHeader(http.StatusCreated)
 			_, _ = writer.Write([]byte(`{"path":"/data/frames/d1.jpg"}`))
 		case "/analyze":
-			_, _ = writer.Write([]byte(`{"analysis":"a car","model":"glm","prompt":"look"}`))
+			_, _ = writer.Write([]byte(`{"analysis":"a car","model":"glm","prompt":"look","detections":[{"label":"car","confidence":0.9,"box":{"x_min":10,"y_min":20,"x_max":300,"y_max":400}}]}`))
 		default:
 			http.NotFound(writer, request)
 		}
@@ -31,6 +31,9 @@ func TestSaveFrameAndAnalyze(t *testing.T) {
 	analysis, err := client.Analyze(context.Background(), []byte{1, 2}, "look", "dogan-d1")
 	if err != nil || analysis.Analysis != "a car" || analysis.Model != "glm" {
 		t.Fatalf("analysis=%+v err=%v", analysis, err)
+	}
+	if len(analysis.Detections) != 1 || analysis.Detections[0].Label != "car" || analysis.Detections[0].Box.XMax != 300 {
+		t.Fatalf("detections=%+v", analysis.Detections)
 	}
 }
 

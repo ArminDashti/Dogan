@@ -68,7 +68,7 @@ type DeviceMetricsPayload struct {
 }
 
 type DeviceMetricsRecord struct {
-	DeviceID         string    `json:"device_id"`
+	DeviceID string `json:"device_id"`
 	// DeviceName is the phone's human-readable name; SaveMetrics stores it on
 	// the devices row (never written to android_telemetry).
 	DeviceName       string    `json:"device_name,omitempty"`
@@ -309,20 +309,37 @@ type VisionAnalyzeRequest struct {
 	Prompt      string `json:"prompt"`
 }
 
+// Detection is one object the vision model found in a frame; Box coordinates
+// are normalized to 0-1000 of image width/height.
+type Detection struct {
+	Label      string      `json:"label"`
+	Confidence float64     `json:"confidence"`
+	Box        BoundingBox `json:"box"`
+}
+
+type BoundingBox struct {
+	XMin int `json:"x_min"`
+	YMin int `json:"y_min"`
+	XMax int `json:"x_max"`
+	YMax int `json:"y_max"`
+}
+
 type VisionAnalyzeResponse struct {
-	DeviceID   string    `json:"device_id,omitempty"`
-	ImageID    int64     `json:"image_id,omitempty"`
-	Model      string    `json:"model"`
-	Analysis   string    `json:"analysis"`
-	AnalyzedAt time.Time `json:"analyzed_at"`
+	DeviceID   string      `json:"device_id,omitempty"`
+	ImageID    int64       `json:"image_id,omitempty"`
+	Model      string      `json:"model"`
+	Analysis   string      `json:"analysis"`
+	Detections []Detection `json:"detections"`
+	AnalyzedAt time.Time   `json:"analyzed_at"`
 }
 
 type VisionAnalysisRecord struct {
-	ID         int64     `json:"id"`
-	DeviceID   string    `json:"device_id"`
-	ImageID    *int64    `json:"image_id,omitempty"`
-	Model      string    `json:"model"`
-	Prompt     string    `json:"prompt"`
-	Analysis   string    `json:"analysis"`
-	AnalyzedAt time.Time `json:"analyzed_at"`
+	ID         int64       `json:"id"`
+	DeviceID   string      `json:"device_id"`
+	ImageID    *int64      `json:"image_id,omitempty"`
+	Model      string      `json:"model"`
+	Prompt     string      `json:"prompt"`
+	Analysis   string      `json:"analysis"`
+	Detections []Detection `json:"detections"`
+	AnalyzedAt time.Time   `json:"analyzed_at"`
 }

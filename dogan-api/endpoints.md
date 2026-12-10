@@ -62,7 +62,7 @@ JSON wire format is **snake_case** unless noted. Bearer token required except wh
 
 Request: `device_id`, `image_id` (stored frame), `image_base64` (inline JPEG), `prompt` (optional; server default when empty). Either `image_id` or `image_base64` is required.
 
-Response: `device_id`, `image_id`, `model`, `analysis`, `analyzed_at`. Errors: 400 invalid body / missing or unknown image, 502 upstream analysis failure, 503 when `OPENCODE_GO_API_KEY` is not configured.
+Response: `device_id`, `image_id`, `model`, `analysis`, `detections`, `analyzed_at`. `detections` lists objects the vision model found (people, vehicles, …) as `{label, confidence, box:{x_min, y_min, x_max, y_max}}` with box coordinates normalized to 0-1000 of image width/height. The default prompt asks for detections as JSON; a custom `prompt` may return plain text with an empty `detections` list. Errors: 400 invalid body / missing or unknown image, 502 upstream analysis failure, 503 when `OPENCODE_GO_API_KEY` is not configured.
 
 ### GET /vision/latest
 

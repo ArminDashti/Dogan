@@ -70,10 +70,26 @@ type analyzeRequest struct {
 	MimeType  string `json:"mime_type"`
 }
 
+// Detection is one object the vision model found in a frame; Box coordinates
+// are normalized to 0-1000 of image width/height.
+type Detection struct {
+	Label      string      `json:"label"`
+	Confidence float64     `json:"confidence"`
+	Box        BoundingBox `json:"box"`
+}
+
+type BoundingBox struct {
+	XMin int `json:"x_min"`
+	YMin int `json:"y_min"`
+	XMax int `json:"x_max"`
+	YMax int `json:"y_max"`
+}
+
 type analyzeResponse struct {
-	Analysis string `json:"analysis"`
-	Model    string `json:"model"`
-	Prompt   string `json:"prompt"`
+	Analysis   string      `json:"analysis"`
+	Detections []Detection `json:"detections"`
+	Model      string      `json:"model"`
+	Prompt     string      `json:"prompt"`
 }
 
 func (server *Server) analyze(writer http.ResponseWriter, request *http.Request) {
@@ -102,11 +118,65 @@ func (server *Server) analyze(writer http.ResponseWriter, request *http.Request)
 		writeError(writer, http.StatusBadGateway, err.Error())
 		return
 	}
+	analysisText, detections := parseAnalysis(analysis)
 	writeJSON(writer, http.StatusOK, analyzeResponse{
-		Analysis: analysis,
-		Model:    server.pont.Model(),
-		Prompt:   prompt,
+		Analysis:   analysisText,
+		Detections: detections,
+		Model:      server.pont.Model(),
+		Prompt:     prompt,
 	})
+}
+
+// parseAnalysis extracts the JSON {analysis, detections} object the detection
+// prompt asks for; plain-text replies fall back to analysis with no detections.
+func parseAnalysis(raw string) (string, []Detection) {
+	raw = strings.TrimSpace(raw)
+	if start, end := strings.Index(raw, "{"), strings.LastIndex(raw, "}"); start >= 0 && end > start {
+		var parsed struct {
+			Analysis   string      `json:"analysis"`
+			Detections []Detection `json:"detections"`
+		}
+		if err := json.Unmarshal([]byte(raw[start:end+1]), &parsed); err == nil {
+			text := strings.TrimSpace(parsed.Analysis)
+			if text == "" {
+				text = raw
+			}
+			return text, sanitizeDetections(parsed.Detections)
+		}
+	}
+	return raw, []Detection{}
+}
+
+func sanitizeDetections(detections []Detection) []Detection {
+	clean := make([]Detection, 0, len(detections))
+	for _, detection := range detections {
+		detection.Label = strings.TrimSpace(detection.Label)
+		detection.Box.XMin = clampCoord(detection.Box.XMin)
+		detection.Box.YMin = clampCoord(detection.Box.YMin)
+		detection.Box.XMax = clampCoord(detection.Box.XMax)
+		detection.Box.YMax = clampCoord(detection.Box.YMax)
+		if detection.Label == "" || detection.Box.XMax <= detection.Box.XMin || detection.Box.YMax <= detection.Box.YMin {
+			continue
+		}
+		if detection.Confidence < 0 {
+			detection.Confidence = 0
+		}
+		if detection.Confidence > 1 {
+			detection.Confidence = 1
+		}
+		clean = append(clean, detection)
+	}
+	return clean
+}
+
+func clampCoord(value int) int {
+	if value < 0 {
+		return 0
+	}
+	if value > 1000 {
+		return 1000
+	}
+	return value
 }
 
 func (server *Server) loadImage(payload analyzeRequest) ([]byte, error) {

@@ -17,10 +17,25 @@ type Client struct {
 	httpClient *http.Client
 }
 
+// Detection mirrors dogan-cv's detection; Box coordinates are 0-1000 normalized.
+type Detection struct {
+	Label      string      `json:"label"`
+	Confidence float64     `json:"confidence"`
+	Box        BoundingBox `json:"box"`
+}
+
+type BoundingBox struct {
+	XMin int `json:"x_min"`
+	YMin int `json:"y_min"`
+	XMax int `json:"x_max"`
+	YMax int `json:"y_max"`
+}
+
 type Analysis struct {
-	Analysis string
-	Model    string
-	Prompt   string
+	Analysis   string
+	Detections []Detection
+	Model      string
+	Prompt     string
 }
 
 func New(baseURL string) *Client {
@@ -61,10 +76,11 @@ func (client *Client) SaveFrame(ctx context.Context, deviceID string, capturedAt
 }
 
 type analyzeResponse struct {
-	Analysis string `json:"analysis"`
-	Model    string `json:"model"`
-	Prompt   string `json:"prompt"`
-	Error    string `json:"error"`
+	Analysis   string      `json:"analysis"`
+	Detections []Detection `json:"detections"`
+	Model      string      `json:"model"`
+	Prompt     string      `json:"prompt"`
+	Error      string      `json:"error"`
 }
 
 func (client *Client) Analyze(ctx context.Context, imageBytes []byte, prompt, sessionID string) (Analysis, error) {
@@ -87,7 +103,11 @@ func (client *Client) Analyze(ctx context.Context, imageBytes []byte, prompt, se
 	if strings.TrimSpace(parsed.Analysis) == "" {
 		return Analysis{}, fmt.Errorf("dogan-cv returned empty analysis")
 	}
-	return Analysis{Analysis: parsed.Analysis, Model: parsed.Model, Prompt: parsed.Prompt}, nil
+	detections := parsed.Detections
+	if detections == nil {
+		detections = []Detection{}
+	}
+	return Analysis{Analysis: parsed.Analysis, Detections: detections, Model: parsed.Model, Prompt: parsed.Prompt}, nil
 }
 
 func (client *Client) post(ctx context.Context, path string, payload any, dest any) error {

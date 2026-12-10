@@ -1029,16 +1029,25 @@ func (store *Store) SaveVisionAnalysis(record models.VisionAnalysisRecord) (mode
 		analyzedAt = time.Now().UTC()
 	}
 
+	if record.Detections == nil {
+		record.Detections = []models.Detection{}
+	}
+	detectionsJSON, err := json.Marshal(record.Detections)
+	if err != nil {
+		return models.VisionAnalysisRecord{}, fmt.Errorf("marshal detections: %w", err)
+	}
+
 	var analyzedAtRaw string
 	err = store.db.QueryRow(
-		`INSERT INTO vision_analyses (device_id, image_id, model, prompt, analysis, analyzed_at)
-		 VALUES (?, ?, ?, ?, ?, ?)
+		`INSERT INTO vision_analyses (device_id, image_id, model, prompt, analysis, detections, analyzed_at)
+		 VALUES (?, ?, ?, ?, ?, ?, ?)
 		 RETURNING id, analyzed_at`,
 		deviceRowID,
 		record.ImageID,
 		record.Model,
 		record.Prompt,
 		record.Analysis,
+		string(detectionsJSON),
 		formatSQLiteTime(analyzedAt),
 	).Scan(&record.ID, &analyzedAtRaw)
 	if err != nil {
@@ -1061,15 +1070,15 @@ func (store *Store) GetLatestVisionAnalysis(deviceID string) (models.VisionAnaly
 
 	var record models.VisionAnalysisRecord
 	var imageID sql.NullInt64
-	var analyzedAtRaw string
+	var analyzedAtRaw, detectionsJSON string
 	err = store.db.QueryRow(
-		`SELECT id, image_id, model, prompt, analysis, analyzed_at
+		`SELECT id, image_id, model, prompt, analysis, detections, analyzed_at
 		 FROM vision_analyses
 		 WHERE device_id = ?
 		 ORDER BY analyzed_at DESC, id DESC
 		 LIMIT 1`,
 		deviceRowID,
-	).Scan(&record.ID, &imageID, &record.Model, &record.Prompt, &record.Analysis, &analyzedAtRaw)
+	).Scan(&record.ID, &imageID, &record.Model, &record.Prompt, &record.Analysis, &detectionsJSON, &analyzedAtRaw)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return models.VisionAnalysisRecord{}, ErrVisionAnalysisNotFound
@@ -1078,6 +1087,12 @@ func (store *Store) GetLatestVisionAnalysis(deviceID string) (models.VisionAnaly
 	}
 	if err := scanSQLiteTime(analyzedAtRaw, &record.AnalyzedAt); err != nil {
 		return models.VisionAnalysisRecord{}, fmt.Errorf("scan vision analyzed_at: %w", err)
+	}
+	if err := json.Unmarshal([]byte(detectionsJSON), &record.Detections); err != nil {
+		return models.VisionAnalysisRecord{}, fmt.Errorf("decode detections: %w", err)
+	}
+	if record.Detections == nil {
+		record.Detections = []models.Detection{}
 	}
 	record.DeviceID = deviceID
 	if imageID.Valid {
