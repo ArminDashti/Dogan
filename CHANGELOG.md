@@ -1,5 +1,33 @@
 # Changelog
 
+## WebUI 1.2.1 / Android 4.1.1
+
+### Fixed
+- **Capture now could take very long to appear on the Device page:** the 5s
+  poll re-downloaded the thumbnail and full image on every tick and discarded
+  any fetch still running when the next tick started, so a slow download
+  could starve the new frame indefinitely. Polls now check metadata only
+  (`GET /devices/:id/last-image`), download blobs once per new frame id, and
+  skip ticks while a fetch is in flight. After **Capture now** the page polls
+  metadata every second until a new frame id arrives (60s), keeping the
+  button in a waiting state meanwhile. On the phone, backlog/diagnostic
+  uploads now run only on idle poll cycles (never between answering asks),
+  settings sync reuses the service's pooled HTTP client instead of a fresh
+  TLS connection per cycle, and `both`-camera stills are captured
+  sequentially instead of racing two CameraX binds.
+  WebUI `1.2.1`; Android `4.1.1` (versionCode 22); API unchanged.
+
+## API 3.3.1
+
+### Changed
+- **`dogan-cv` is standalone:** the container is now stateless — it takes an
+  image + a prompt on `POST /analyze` and returns the vision model's analysis.
+  It no longer stores frames (`POST /frames` and the `path` mode are gone) and
+  needs no shared volume; it ships its own `docker-compose.yml`. The API
+  persists camera frames itself and only calls `dogan-cv` for analysis, so
+  the external API (`/frame`, `/telemetry`, `/vision/*`) is unchanged.
+  API `3.3.1`; WebUI and Android unchanged.
+
 ## API 3.3.0
 
 ### Added

@@ -344,13 +344,18 @@ class CaptureService : Service(), LifecycleOwner {
                 applySoundMonitoringSafely(settings)
 
                 if (ServerConnectionManager.isConnected() && isValidBaseUrl(settings.serverBaseUrl)) {
-                    ServerSettingsSync.syncOnce(applicationContext)
+                    ServerSettingsSync.syncOnce(applicationContext, apiClient)
                     val asks = fetchServerAsks(settings.serverBaseUrl)
                     if (!asks.isNullOrEmpty()) {
                         handleServerAsks(settings, asks)
+                        // Straight back to the long-poll: an ask arriving next
+                        // cycle is answered immediately, not after uploads below.
+                    } else {
+                        // Idle cycle only (no ask in this poll): maintenance
+                        // work runs here so it never delays the next long-poll.
+                        drainBacklog(settings)
+                        flushDiagnosticUploads(settings)
                     }
-                    drainBacklog(settings)
-                    flushDiagnosticUploads(settings)
                     telemetryDatabase.purgeOlderThan(settings.telemetryRetentionHours)
                     AppLogger.purgeOlderThan(this@CaptureService, settings.logRetentionDays)
                 } else if (settings.operatingMode != OperatingMode.OFF) {
@@ -440,6 +445,22 @@ class CaptureService : Service(), LifecycleOwner {
         }
     }
 
+    /** Duty-cycle still capture for one facing; blocks until saved or the latch times out. */
+    private fun captureStill(settings: AppSettings, facing: CameraFacing): File? {
+        var file: File? = null
+        val latch = java.util.concurrent.CountDownLatch(1)
+        DoganCamera.captureFromFacing(
+            this, this, facing, settings.sendingImageQuality.jpegQuality,
+            { captured ->
+                file = captured
+                latch.countDown()
+            },
+            captureCallbackExecutor,
+        )
+        latch.await(CAPTURE_LATCH_TIMEOUT_SEC, java.util.concurrent.TimeUnit.SECONDS)
+        return file
+    }
+
     private fun collectPayload(settings: AppSettings, includeFrames: Boolean): JSONObject? {
         var payload: JSONObject? = null
         withTimedWakeLock {
@@ -449,54 +470,18 @@ class CaptureService : Service(), LifecycleOwner {
             var frontFile: File? = null
             try {
                 if (takeStill) {
-                    val latch = java.util.concurrent.CountDownLatch(
-                        when (settings.activeCamera) {
-                            CameraFacing.BOTH -> 2
-                            else -> 1
-                        },
-                    )
+                    // One camera at a time: captureFromFacing unbinds the
+                    // previous use cases, so firing rear+front together made
+                    // the second bind tear down the first capture.
                     when (settings.activeCamera) {
-                        CameraFacing.FRONT -> {
-                            DoganCamera.captureFromFacing(
-                                this, this, CameraFacing.FRONT, settings.sendingImageQuality.jpegQuality,
-                                { file ->
-                                    frontFile = file
-                                    latch.countDown()
-                                },
-                                captureCallbackExecutor,
-                            )
-                        }
-                        CameraFacing.REAR -> {
-                            DoganCamera.captureFromFacing(
-                                this, this, CameraFacing.REAR, settings.sendingImageQuality.jpegQuality,
-                                { file ->
-                                    rearFile = file
-                                    latch.countDown()
-                                },
-                                captureCallbackExecutor,
-                            )
-                        }
+                        CameraFacing.FRONT -> frontFile = captureStill(settings, CameraFacing.FRONT)
+                        CameraFacing.REAR -> rearFile = captureStill(settings, CameraFacing.REAR)
                         CameraFacing.BOTH -> {
-                            DoganCamera.captureFromFacing(
-                                this, this, CameraFacing.REAR, settings.sendingImageQuality.jpegQuality,
-                                { file ->
-                                    rearFile = file
-                                    latch.countDown()
-                                },
-                                captureCallbackExecutor,
-                            )
-                            DoganCamera.captureFromFacing(
-                                this, this, CameraFacing.FRONT, settings.sendingImageQuality.jpegQuality,
-                                { file ->
-                                    frontFile = file
-                                    latch.countDown()
-                                },
-                                captureCallbackExecutor,
-                            )
+                            rearFile = captureStill(settings, CameraFacing.REAR)
+                            frontFile = captureStill(settings, CameraFacing.FRONT)
                         }
                     }
-                    latch.await(CAPTURE_LATCH_TIMEOUT_SEC, java.util.concurrent.TimeUnit.SECONDS)
-                    if (takeStill && rearFile == null && frontFile == null) {
+                    if (rearFile == null && frontFile == null) {
                         AppLogger.warn(
                             "Capture",
                             "Still capture requested but no JPEG (${settings.activeCamera})",

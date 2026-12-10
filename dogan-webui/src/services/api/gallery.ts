@@ -78,18 +78,25 @@ export async function deleteAllImages(): Promise<number> {
   return result.deleted ?? 0
 }
 
-export async function fetchLatestDeviceImage(deviceId: string): Promise<GalleryImage | null> {
+/** Metadata only (no blob downloads) — cheap enough to poll for a new capture id. */
+export async function fetchLatestDeviceImageMeta(
+  deviceId: string,
+): Promise<GalleryImage | null> {
   try {
     const image = await apiClient.get<GalleryImageWire>(`/devices/${deviceId}/last-image`)
-    const mapped = mapMetadata(image)
-    const [thumbnailUrl, url] = await Promise.all([
-      apiClient.getBlobObjectUrl(`/images/${mapped.id}/thumbnail`),
-      apiClient.getBlobObjectUrl(`/images/${mapped.id}`),
-    ])
-    return { ...mapped, thumbnailUrl, url }
+    return mapMetadata(image)
   } catch {
     return null
   }
+}
+
+/** Downloads thumbnail + full image blobs for a metadata item and swaps in blob URLs. */
+export async function fetchDeviceImageUrls(image: GalleryImage): Promise<GalleryImage> {
+  const [thumbnailUrl, url] = await Promise.all([
+    apiClient.getBlobObjectUrl(`/images/${image.id}/thumbnail`),
+    apiClient.getBlobObjectUrl(`/images/${image.id}`),
+  ])
+  return { ...image, thumbnailUrl, url }
 }
 
 export function revokeGalleryObjectUrls(images: GalleryImage[]): void {

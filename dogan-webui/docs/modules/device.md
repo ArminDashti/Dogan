@@ -6,7 +6,7 @@ Device strip plus the latest camera capture and telemetry for the selected hands
 
 ## Responsibilities
 
-- Poll `GET /devices` every 5 seconds
+- Poll `GET /devices` every 5 seconds; the latest capture is checked through metadata only (`GET /devices/:id/last-image`) and its image blobs are downloaded once per new frame id — after **Capture now**, metadata is polled every second until a new id arrives (60s)
 - Honor the Settings default device when present
 - Show the device strip with status, name, short id, and battery
 - Show the latest capture for the selected device and a **Capture now** control (`POST /devices/:id/capture`)
@@ -15,7 +15,7 @@ Device strip plus the latest camera capture and telemetry for the selected hands
 
 ## Dependencies
 
-- `fetchDevices`, `deleteDevice`, `fetchLatestDeviceImage`, `captureDeviceFrame`
+- `fetchDevices`, `deleteDevice`, `fetchLatestDeviceImageMeta`, `fetchDeviceImageUrls`, `captureDeviceFrame`
 - `AppLayout`, `ErrorAlert`
 
 ## Invariants

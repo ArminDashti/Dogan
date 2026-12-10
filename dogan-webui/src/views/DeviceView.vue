@@ -4,13 +4,25 @@ import AppLayout from '@/components/AppLayout.vue'
 import ErrorAlert from '@/components/ErrorAlert.vue'
 import { captureDeviceFrame } from '@/services/api/capture'
 import { deleteDevice } from '@/services/api/devices'
-import { fetchLatestDeviceImage, revokeGalleryObjectUrls } from '@/services/api/gallery'
+import {
+  fetchDeviceImageUrls,
+  fetchLatestDeviceImageMeta,
+  revokeGalleryObjectUrls,
+} from '@/services/api/gallery'
 import { formatTehranDateTime } from '@/utils/tehranTime'
 import { getErrorMessage } from '@/services/api/errors'
 import { useSelectedDevice } from '@/composables/useSelectedDevice'
 import type { Device, GalleryImage } from '@/types/api'
 
 const POLL_MS = 5000
+// After Capture now, check for the new frame every second (metadata only)
+// instead of waiting for the next 5s poll tick.
+const CAPTURE_POLL_MS = 1000
+const CAPTURE_WAIT_TIMEOUT_MS = 60_000
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms))
+}
 const EMPTY_MESSAGE =
   'No device registered yet. Open Dogan on an Android handset and sign in — it will appear here.'
 
@@ -32,6 +44,11 @@ const captureMessage = ref<string | null>(null)
 
 let pollTimer: ReturnType<typeof setInterval> | null = null
 let imageRequest = 0
+// Device id with a loadLastImage call in flight. Poll ticks that arrive while
+// a fetch is running are skipped (the next tick retries) instead of starting
+// a competing fetch whose result would invalidate the in-flight one.
+let loadingImageFor: string | null = null
+let disposed = false
 
 const onlineCount = computed(
   () => devices.value.filter((device) => device.status === 'online').length,
@@ -100,17 +117,34 @@ function clearLastImage(): void {
 }
 
 async function loadLastImage(deviceId: string): Promise<void> {
-  const request = ++imageRequest
   if (!deviceId) {
+    imageRequest += 1
+    loadingImageFor = null
     clearLastImage()
     return
   }
+  if (loadingImageFor === deviceId) {
+    return
+  }
+  const request = ++imageRequest
+  loadingImageFor = deviceId
   try {
-    const match = await fetchLatestDeviceImage(deviceId)
+    const meta = await fetchLatestDeviceImageMeta(deviceId)
     if (request !== imageRequest) {
-      if (match) {
-        revokeGalleryObjectUrls([match])
-      }
+      return
+    }
+    if (!meta) {
+      clearLastImage()
+      return
+    }
+    // Unchanged frame: keep the already-downloaded blobs instead of
+    // re-downloading thumbnail + full image on every poll tick.
+    if (lastImage.value?.id === meta.id) {
+      return
+    }
+    const match = await fetchDeviceImageUrls(meta)
+    if (request !== imageRequest) {
+      revokeGalleryObjectUrls([match])
       return
     }
     clearLastImage()
@@ -119,20 +153,46 @@ async function loadLastImage(deviceId: string): Promise<void> {
     if (request === imageRequest) {
       clearLastImage()
     }
+  } finally {
+    if (request === imageRequest) {
+      loadingImageFor = null
+    }
   }
 }
 
 async function captureNow(): Promise<void> {
-  if (!selectedDeviceId.value || capturing.value) {
+  const deviceId = selectedDeviceId.value
+  if (!deviceId || capturing.value) {
     return
   }
   capturing.value = true
   captureMessage.value = null
   errorMessage.value = null
+  const previousImageId = lastImage.value?.id ?? null
   try {
-    await captureDeviceFrame(selectedDeviceId.value)
-    captureMessage.value = `Capture requested at ${new Date().toLocaleTimeString()}; the new image appears here when the phone sends it.`
-    await loadLastImage(selectedDeviceId.value)
+    await captureDeviceFrame(deviceId)
+    captureMessage.value = `Capture requested at ${new Date().toLocaleTimeString()}; waiting for the phone…`
+    // The POST only queues the ask on the phone; poll metadata until a frame
+    // with a new id lands, then loadLastImage swaps in its blobs.
+    const deadline = Date.now() + CAPTURE_WAIT_TIMEOUT_MS
+    while (!disposed && Date.now() < deadline) {
+      if (selectedDeviceId.value !== deviceId) {
+        return
+      }
+      await loadLastImage(deviceId)
+      if (selectedDeviceId.value !== deviceId) {
+        return
+      }
+      if (lastImage.value && lastImage.value.id !== previousImageId) {
+        captureMessage.value = `New image received at ${new Date().toLocaleTimeString()}.`
+        return
+      }
+      await sleep(CAPTURE_POLL_MS)
+    }
+    if (!disposed && selectedDeviceId.value === deviceId) {
+      captureMessage.value =
+        'The phone has not sent a new image yet; it will appear here when it arrives.'
+    }
   } catch (error) {
     errorMessage.value = getErrorMessage(error, 'Unable to request a capture.')
   } finally {
@@ -182,6 +242,7 @@ onMounted(async () => {
 })
 
 onUnmounted(() => {
+  disposed = true
   stopPolling()
   imageRequest += 1
   clearLastImage()
@@ -264,7 +325,7 @@ onUnmounted(() => {
                   :disabled="!selectedDevice || capturing"
                   @click="captureNow"
                 >
-                  {{ capturing ? 'Capturing…' : 'Capture now' }}
+                  {{ capturing ? 'Waiting for phone…' : 'Capture now' }}
                 </button>
                 <button
                   v-if="selectedDevice"

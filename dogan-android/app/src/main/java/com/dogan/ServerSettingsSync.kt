@@ -12,16 +12,17 @@ import org.json.JSONObject
  */
 object ServerSettingsSync {
 
-    fun syncOnce(context: Context) {
+    fun syncOnce(context: Context, sharedClient: DoganApiClient? = null) {
         val appContext = context.applicationContext
         val settingsStore = SettingsStore(appContext)
         val local = runBlocking { settingsStore.settingsFlow.first() }
         SessionCredentials.updateFrom(local)
         if (!isValidBaseUrl(local.serverBaseUrl)) return
 
-        val deviceId = DeviceIdentity.resolveDeviceId(appContext)
-        val apiClient = DoganApiClient(
-            deviceId = deviceId,
+        // Reuse the caller's pooled OkHttp client when given, so each cycle
+        // does not pay a fresh TLS handshake to the server.
+        val apiClient = sharedClient ?: DoganApiClient(
+            deviceId = DeviceIdentity.resolveDeviceId(appContext),
             deviceName = DeviceIdentity.resolveDeviceName(appContext),
         )
         val remote = apiClient.fetchSettings(local.serverBaseUrl) ?: return

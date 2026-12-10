@@ -23,7 +23,7 @@
 - SSL cert issues log warnings and use permissive trust for self-hosted servers
 - Local Docker: API **8090**; Android `http://<host-ip>:8090/dogan`
 - Android UI is Jetpack Compose under `app/src/main/java/com/dogan/ui/` (Cursor Dark tokens in `ui/theme/Theme.kt`); the app has no live-video publisher or stream settings
-- While connected, each server-ask poll cycle first syncs settings once (`ServerSettingsSync.syncOnce` → `GET /api/v1/settings`), then long-polls `GET /api/v1/actions/pending?wait_sec=20`
+- While connected, each server-ask poll cycle first syncs settings once (`ServerSettingsSync.syncOnce` → `GET /api/v1/settings`, reusing the service's pooled HTTP client), then long-polls `GET /api/v1/actions/pending?wait_sec=20`; backlog/diagnostic uploads run only on idle cycles (poll returned no asks) so they never delay answering the next ask. Dual-camera (`both`) stills are captured sequentially (rear, then front) because CameraX binds one use-case set at a time
 - `CaptureService` runs when mode ≠ OFF; Watchman uses motion/sound alerts (no on-device OD AI)
 - Section Logs filter by mode/area; main Logs shows all
 - APK export: `scripts/export-apk.ps1` / `scripts/export-apk.sh`
