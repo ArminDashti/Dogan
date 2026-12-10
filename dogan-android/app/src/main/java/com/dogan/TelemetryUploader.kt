@@ -31,6 +31,11 @@ class TelemetryUploader(
                 }
             } else {
                 failed++
+                // Stop the batch: a dead network/server would otherwise
+                // burn the whole wake window (and radio tail) retrying the
+                // remaining rows. They stay queued for the next batch,
+                // which backs off exponentially (see CaptureService).
+                break
             }
         }
 

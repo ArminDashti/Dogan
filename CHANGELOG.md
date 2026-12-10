@@ -1,5 +1,35 @@
 # Changelog
 
+## 5.1.0
+
+### Changed
+- **Android (battery):** Enforced cadence spec — images every 16s, all other
+  params every 128s (`BatteryPolicy` floors applied in `SettingsStore`
+  normalization, so stale stored/server values clamp up). Param snapshots
+  and image-only rows (`image_only:true`) travel on separate cadences; the
+  API stores frames from image-only rows without writing a metrics row.
+- **Android (battery):** `CaptureService` uses one settings observer instead
+  of re-reading DataStore, purging SQLite/logs and re-reading the log file
+  every 1s cycle; purges are hourly, pending-action checks ≥30s, the latency
+  ping rides the 128s param cadence, uploads back off exponentially on
+  failure, keep-alive sleeps 5 min when the screen pulse is off, and
+  Watchman follows the image policy (bump/sound spikes and server capture
+  actions still force an evidence frame).
+- **Android (battery):** Motion/light sensors use hardware FIFO batching,
+  GPS is batched with a 25m distance filter while parked and never
+  restarted unchanged, the cabin mic archive writes only near/above the
+  alert threshold (lazy WAV segments, ≤5 diagnostic uploads per 5 min
+  batch), log lines flush in batches, and OkHttp uses shorter timeouts
+  with no transparent retries. Copilot no longer holds a wake lock by
+  default; motion sampling defaults to Normal.
+- Android `4.1.0` (versionCode 19); API accepts `image_only` telemetry
+  rows; WebUI unchanged.
+
+### Fixed
+- **Android:** Watchman ignored the On-demand image policy and captured a
+  still every 5s unconditionally; it now follows the policy (default Auto
+  = every 16s) plus event-triggered captures.
+
 ## 5.0.0
 
 ### Removed (breaking)

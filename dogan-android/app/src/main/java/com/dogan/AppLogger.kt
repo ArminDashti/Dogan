@@ -55,10 +55,18 @@ object AppLogger {
     fun clear() {
         _entries.value = emptyList()
         _displayLines.value = emptyList()
+        synchronized(pendingLock) {
+            pendingLines.setLength(0)
+            pendingCount = 0
+        }
         logFile?.writeText("")
     }
 
     fun flushDisk(context: Context) {
+        synchronized(pendingLock) {
+            pendingLines.setLength(0)
+            pendingCount = 0
+        }
         val dir = File(context.filesDir, "logs")
         dir.listFiles()?.forEach { it.delete() }
         _entries.value = emptyList()
@@ -111,6 +119,26 @@ object AppLogger {
         return LogEntry(LogSection.GENERAL, raw)
     }
 
+    // Disk writes are buffered: opening/appending the file per line costs a
+    // flash wakeup each time. Lines flush in batches (or on stop/flush()).
+    private val pendingLock = Any()
+    private val pendingLines = StringBuilder()
+    private var pendingCount = 0
+
+    fun flush() {
+        synchronized(pendingLock) { flushPendingLocked() }
+    }
+
+    private fun flushPendingLocked() {
+        if (pendingCount == 0) return
+        try {
+            logFile?.appendText(pendingLines.toString())
+        } catch (_: Exception) {
+        }
+        pendingLines.setLength(0)
+        pendingCount = 0
+    }
+
     private fun append(explicit: LogSection?, level: String, tag: String, message: String) {
         val section = sectionForTag(tag, explicit)
         val timestamp = LocalTime.now().format(formatter)
@@ -120,11 +148,14 @@ object AppLogger {
         val updated = (_entries.value + entry).takeLast(MAX_LINES)
         _entries.value = updated
         _displayLines.value = updated.map { it.displayLine }
-        try {
-            logFile?.appendText("$stored\n")
-        } catch (_: Exception) {
+        synchronized(pendingLock) {
+            pendingLines.append(stored).append('\n')
+            pendingCount++
+            if (pendingCount >= FLUSH_BATCH) flushPendingLocked()
         }
     }
+
+    private const val FLUSH_BATCH = 20
 
     private fun sectionForTag(tag: String, explicit: LogSection?): LogSection {
         if (explicit != null) return explicit

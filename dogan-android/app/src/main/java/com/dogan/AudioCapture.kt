@@ -55,7 +55,8 @@ class AudioCapture(
             sampleRate,
             AudioFormat.CHANNEL_IN_MONO,
             AudioFormat.ENCODING_PCM_16BIT,
-            bufferSize * 2,
+            // Bigger buffers = fewer thread wakeups per second of audio.
+            bufferSize * AUDIO_BUFFER_FACTOR,
         )
         if (recorder.state != AudioRecord.STATE_INITIALIZED) {
             AppLogger.error(
@@ -73,8 +74,10 @@ class AudioCapture(
         AppLogger.info("Audio", "Sound monitoring started")
 
         thread = Thread {
-            val buffer = ShortArray(bufferSize)
+            android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND)
+            val buffer = ShortArray(bufferSize * AUDIO_BUFFER_FACTOR)
             var lastSpikeAt = 0L
+            var archiveUntilMs = 0L
             while (running) {
                 val read = recorder.read(buffer, 0, buffer.size)
                 if (read > 0) {
@@ -85,9 +88,18 @@ class AudioCapture(
                     } else {
                         telemetryRms * TELEMETRY_RMS_SMOOTHING + rms * (1.0 - TELEMETRY_RMS_SMOOTHING)
                     }
-                    cabinNoiseArchive?.writePcmSamples(buffer, read, rms)
+                    val threshold = loudThreshold()
                     val now = System.currentTimeMillis()
-                    if (rms > loudThreshold() && now - lastSpikeAt > 5_000L) {
+                    // Duty-cycled archival: flash writes only near/above the
+                    // alert threshold (plus a short tail after a spike). A
+                    // silent cabin writes nothing, in a parked car the norm.
+                    if (rms > threshold * ARCHIVE_RMS_FRACTION || now < archiveUntilMs) {
+                        cabinNoiseArchive?.writePcmSamples(buffer, read, rms)
+                    }
+                    if (rms > threshold) {
+                        archiveUntilMs = now + ARCHIVE_POST_ROLL_MS
+                    }
+                    if (rms > threshold && now - lastSpikeAt > 5_000L) {
                         lastSpikeAt = now
                         onSpike?.invoke(rms)
                         AppLogger.info("Audio", "Sound level spike detected (rms=%.2f)".format(rms))
@@ -134,5 +146,8 @@ class AudioCapture(
     companion object {
         private const val DEFAULT_LOUD_THRESHOLD = 2500.0
         private const val TELEMETRY_RMS_SMOOTHING = 0.85
+        private const val AUDIO_BUFFER_FACTOR = 4
+        private const val ARCHIVE_RMS_FRACTION = 0.4
+        private const val ARCHIVE_POST_ROLL_MS = 10_000L
     }
 }

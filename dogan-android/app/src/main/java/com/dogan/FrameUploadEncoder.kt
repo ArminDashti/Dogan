@@ -31,7 +31,9 @@ object FrameUploadEncoder {
                 }
             }
         }
-        val jpegQuality = quality.jpegQuality.coerceIn(50, 85)
+        // Honor the user's quality choice (LOW/VeryLow mean smaller radio
+        // payloads); previously everything was clamped up to 50.
+        val jpegQuality = quality.jpegQuality.coerceIn(25, 85)
         val output = ByteArrayOutputStream()
         scaled.compress(Bitmap.CompressFormat.JPEG, jpegQuality, output)
         if (scaled !== decoded) {

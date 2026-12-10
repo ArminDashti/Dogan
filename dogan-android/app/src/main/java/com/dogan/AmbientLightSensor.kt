@@ -15,13 +15,22 @@ class AmbientLightSensor(context: Context) : SensorEventListener {
     var lux: Float = -1f
         private set
 
+    @Volatile
+    private var started = false
+
     fun start() {
+        if (started) return
+        started = true
+        // Batched delivery: lux only feeds periodic telemetry, so the AP
+        // does not need a wakeup for every light change.
         lightSensor?.let {
-            sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_NORMAL)
+            sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_NORMAL, BATCH_US)
         }
     }
 
     fun stop() {
+        if (!started) return
+        started = false
         sensorManager.unregisterListener(this)
     }
 
@@ -32,4 +41,8 @@ class AmbientLightSensor(context: Context) : SensorEventListener {
     }
 
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
+
+    private companion object {
+        const val BATCH_US = 10_000_000
+    }
 }

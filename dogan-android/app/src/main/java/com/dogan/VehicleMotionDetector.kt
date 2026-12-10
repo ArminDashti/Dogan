@@ -43,7 +43,13 @@ class VehicleMotionDetector(
         val linearSensor = sensorManager.getDefaultSensor(Sensor.TYPE_LINEAR_ACCELERATION)
         val sensor = linearSensor ?: sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER) ?: return false
         usesLinearAcceleration = linearSensor != null
-        sensorManager.registerListener(this, sensor, samplingRate.toSensorDelay())
+        // Batch in the sensor FIFO so the AP sleeps between deliveries.
+        sensorManager.registerListener(
+            this,
+            sensor,
+            samplingRate.samplingPeriodUs,
+            samplingRate.maxReportLatencyUs,
+        )
         return true
     }
 

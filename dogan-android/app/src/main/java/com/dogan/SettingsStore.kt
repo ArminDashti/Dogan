@@ -139,6 +139,7 @@ class SettingsStore(private val context: Context) {
     private val sim2SignalIntervalSecKey = intPreferencesKey("sim2_signal_interval_sec")
     private val latencyIntervalSecKey = intPreferencesKey("latency_interval_sec")
     private fun modeImageUploadKey(mode: String) = stringPreferencesKey("${mode}_image_upload_policy")
+    private val cadenceVersionKey = intPreferencesKey("cadence_version")
 
     val settingsFlow: Flow<AppSettings> = context.dataStore.data.map { pref ->
         val legacyUrl = pref[legacyUrlKey]
@@ -197,9 +198,18 @@ class SettingsStore(private val context: Context) {
                 pref[copilotGpsAccuracyKey],
                 GpsAccuracy.HIGH,
             ),
-            copilotHoldWakeLock = pref[copilotHoldWakeLockKey] ?: true,
-            watcherSettings = readModeSettings(pref, "watcher"),
-            copilotSettings = readModeSettings(pref, "copilot"),
+            copilotHoldWakeLock = pref[copilotHoldWakeLockKey] ?: false,
+            // One-time migration: installs predating the 16 s/128 s cadence
+            // spec carry "on_demand" from the old default; move them to Auto
+            // (next save persists it). Explicit choices after this are kept.
+            watcherSettings = readModeSettings(
+                pref, "watcher",
+                forceAuto = (pref[cadenceVersionKey] ?: 0) < CADENCE_VERSION,
+            ),
+            copilotSettings = readModeSettings(
+                pref, "copilot",
+                forceAuto = (pref[cadenceVersionKey] ?: 0) < CADENCE_VERSION,
+            ),
             copilotAlertVolume = AlertVolume.fromStoredValue(pref[copilotAlertVolumeKey]),
             copilotAlertsEnabled = pref[copilotAlertsEnabledKey] ?: false,
             copilotDistanceControlEnabled = pref[copilotDistanceControlKey] ?: false,
@@ -259,6 +269,7 @@ class SettingsStore(private val context: Context) {
             pref[latencyIntervalSecKey] = normalizeSensorIntervalSec(settings.latencyIntervalSec)
             writeModeSettings(pref, "watcher", settings.watcherSettings)
             writeModeSettings(pref, "copilot", settings.copilotSettings)
+            pref[cadenceVersionKey] = CADENCE_VERSION
         }
     }
 
@@ -274,9 +285,13 @@ class SettingsStore(private val context: Context) {
         }
     }
 
-    private fun readModeSettings(pref: Preferences, mode: String): ModeSettings {
+    private fun readModeSettings(pref: Preferences, mode: String, forceAuto: Boolean = false): ModeSettings {
         return ModeSettings(
-            imageUploadPolicy = ImageUploadPolicy.fromStoredValue(pref[modeImageUploadKey(mode)]),
+            imageUploadPolicy = if (forceAuto) {
+                ImageUploadPolicy.AUTO
+            } else {
+                ImageUploadPolicy.fromStoredValue(pref[modeImageUploadKey(mode)])
+            },
         )
     }
 
@@ -317,57 +332,62 @@ class SettingsStore(private val context: Context) {
     }
 
     companion object {
+        /** Cadence spec v2: images every 16 s (Auto), params every 128 s. */
+        const val CADENCE_VERSION = 2
         const val DEFAULT_USERNAME = "dogan"
         const val DEFAULT_PASSWORD = "Kp7#mQv2\$nLx9wRd4!bT"
         const val DEFAULT_API_ENDPOINT = "dogan-api.xaigrok.ir"
         const val DEFAULT_API_PORT = 443
         const val DEFAULT_CUSTOM_JOLT_SCALE = 1.0f
         const val DEFAULT_CUSTOM_SOUND_THRESHOLD = 2500.0
-        const val DEFAULT_INTERVAL_MS = 5_000L
-        const val DEFAULT_GPS_INTERVAL_SEC = 60
-        const val DEFAULT_BATTERY_INTERVAL_SEC = 60
-        const val DEFAULT_TEMPERATURE_INTERVAL_SEC = 60
-        const val DEFAULT_NOISE_INTERVAL_SEC = 1
-        const val DEFAULT_JOLT_INTERVAL_SEC = 1
-        const val DEFAULT_NETWORK_TYPE_INTERVAL_SEC = 60
-        const val DEFAULT_SIM1_SIGNAL_INTERVAL_SEC = 30
-        const val DEFAULT_SIM2_SIGNAL_INTERVAL_SEC = 30
-        const val DEFAULT_LATENCY_INTERVAL_SEC = 1
-        const val MIN_SENSOR_INTERVAL_SEC = 1
+        const val DEFAULT_INTERVAL_MS = BatteryPolicy.DEFAULT_IMAGE_INTERVAL_MS
+        // Reporting cadences follow BatteryPolicy (batched, radio-friendly).
+        const val DEFAULT_GPS_INTERVAL_SEC = BatteryPolicy.DEFAULT_GPS_INTERVAL_SEC
+        const val DEFAULT_BATTERY_INTERVAL_SEC = BatteryPolicy.DEFAULT_BATTERY_INTERVAL_SEC
+        const val DEFAULT_TEMPERATURE_INTERVAL_SEC = BatteryPolicy.DEFAULT_TEMPERATURE_INTERVAL_SEC
+        const val DEFAULT_NOISE_INTERVAL_SEC = BatteryPolicy.DEFAULT_NOISE_INTERVAL_SEC
+        const val DEFAULT_JOLT_INTERVAL_SEC = BatteryPolicy.DEFAULT_JOLT_INTERVAL_SEC
+        const val DEFAULT_NETWORK_TYPE_INTERVAL_SEC = BatteryPolicy.DEFAULT_NETWORK_TYPE_INTERVAL_SEC
+        const val DEFAULT_SIM1_SIGNAL_INTERVAL_SEC = BatteryPolicy.DEFAULT_SIM1_SIGNAL_INTERVAL_SEC
+        const val DEFAULT_SIM2_SIGNAL_INTERVAL_SEC = BatteryPolicy.DEFAULT_SIM2_SIGNAL_INTERVAL_SEC
+        const val DEFAULT_LATENCY_INTERVAL_SEC = BatteryPolicy.DEFAULT_LATENCY_INTERVAL_SEC
+        const val MIN_SENSOR_INTERVAL_SEC = BatteryPolicy.MIN_SENSOR_INTERVAL_SEC
         const val MAX_SENSOR_INTERVAL_SEC = 3600
-        const val DEFAULT_TELEMETRY_INTERVAL_SEC = 5
-        const val DEFAULT_UPLOAD_INTERVAL_SEC = 2
-        const val MIN_INTERVAL_MS = 100L
+        const val DEFAULT_TELEMETRY_INTERVAL_SEC = BatteryPolicy.DEFAULT_TELEMETRY_INTERVAL_SEC
+        const val DEFAULT_UPLOAD_INTERVAL_SEC = BatteryPolicy.DEFAULT_UPLOAD_INTERVAL_SEC
+        const val MIN_INTERVAL_MS = BatteryPolicy.MIN_IMAGE_INTERVAL_MS
         const val MAX_INTERVAL_MS = 3_600_000L
-        const val MIN_TELEMETRY_INTERVAL_SEC = 1
-        const val MAX_TELEMETRY_INTERVAL_SEC = 60
-        const val MIN_UPLOAD_INTERVAL_SEC = 1
-        const val MAX_UPLOAD_INTERVAL_SEC = 60
+        // Param (telemetry) cadence floor is the spec cadence itself: 128 s.
+        const val MIN_TELEMETRY_INTERVAL_SEC = BatteryPolicy.MIN_PARAM_INTERVAL_SEC
+        const val MAX_TELEMETRY_INTERVAL_SEC = BatteryPolicy.MAX_PARAM_INTERVAL_SEC
+        const val MIN_UPLOAD_INTERVAL_SEC = BatteryPolicy.MIN_UPLOAD_INTERVAL_SEC
+        const val MAX_UPLOAD_INTERVAL_SEC = BatteryPolicy.MAX_UPLOAD_INTERVAL_SEC
         const val DEFAULT_SCREEN_ON_INTERVAL_MIN = 0
         const val MAX_SCREEN_ON_INTERVAL_MIN = 60
-        const val DEFAULT_SETTINGS_SYNC_INTERVAL_SEC = 15
-        const val MIN_SETTINGS_SYNC_INTERVAL_SEC = 10
+        const val DEFAULT_SETTINGS_SYNC_INTERVAL_SEC = BatteryPolicy.DEFAULT_SETTINGS_SYNC_INTERVAL_SEC
+        const val MIN_SETTINGS_SYNC_INTERVAL_SEC = BatteryPolicy.MIN_SETTINGS_SYNC_INTERVAL_SEC
         const val MAX_SETTINGS_SYNC_INTERVAL_SEC = 3600
         const val DEFAULT_TELEMETRY_RETENTION_HOURS = 72
         const val DEFAULT_LOG_RETENTION_DAYS = 7
 
         fun normalizeIntervalMs(intervalMs: Long): Long =
-            intervalMs.coerceIn(MIN_INTERVAL_MS, MAX_INTERVAL_MS)
+            BatteryPolicy.normalizeImageIntervalMs(intervalMs).coerceAtMost(MAX_INTERVAL_MS)
 
         fun normalizeSensorIntervalSec(seconds: Int): Int =
-            seconds.coerceIn(MIN_SENSOR_INTERVAL_SEC, MAX_SENSOR_INTERVAL_SEC)
+            BatteryPolicy.normalizeSensorIntervalSec(seconds).coerceAtMost(MAX_SENSOR_INTERVAL_SEC)
 
         fun normalizeTelemetryIntervalSec(seconds: Int): Int =
-            seconds.coerceIn(MIN_TELEMETRY_INTERVAL_SEC, MAX_TELEMETRY_INTERVAL_SEC)
+            BatteryPolicy.normalizeTelemetryIntervalSec(seconds)
 
         fun normalizeUploadIntervalSec(seconds: Int): Int =
-            seconds.coerceIn(MIN_UPLOAD_INTERVAL_SEC, MAX_UPLOAD_INTERVAL_SEC)
+            BatteryPolicy.normalizeUploadIntervalSec(seconds).coerceAtMost(MAX_UPLOAD_INTERVAL_SEC)
 
         fun normalizeScreenOnIntervalMin(minutes: Int): Int =
             minutes.coerceIn(0, MAX_SCREEN_ON_INTERVAL_MIN)
 
         fun normalizeSettingsSyncIntervalSec(seconds: Int): Int =
-            seconds.coerceIn(MIN_SETTINGS_SYNC_INTERVAL_SEC, MAX_SETTINGS_SYNC_INTERVAL_SEC)
+            BatteryPolicy.normalizeSettingsSyncIntervalSec(seconds)
+                .coerceAtMost(MAX_SETTINGS_SYNC_INTERVAL_SEC)
 
         fun normalizeRetentionHours(hours: Int): Int =
             hours.coerceIn(1, 720)

@@ -91,9 +91,11 @@ func (handler *TelemetryHandler) SubmitTelemetry(context *gin.Context) {
 		ReceivedAt:       time.Now().UTC(),
 	}
 
-	if err := handler.metricsStore.SaveMetrics(record); err != nil {
-		context.JSON(http.StatusInternalServerError, models.ErrorResponse{Error: "failed to save telemetry"})
-		return
+	if !payload.ImageOnly {
+		if err := handler.metricsStore.SaveMetrics(record); err != nil {
+			context.JSON(http.StatusInternalServerError, models.ErrorResponse{Error: "failed to save telemetry"})
+			return
+		}
 	}
 
 	handler.persistOptionalFrame(payload.DeviceID, recordedAt, payload.RearCameraFrameBase64)

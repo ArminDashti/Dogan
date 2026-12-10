@@ -24,6 +24,7 @@ object ServerSettingsSync {
             val deviceId = DeviceIdentity.resolveDeviceId(appContext)
             val apiClient = DoganApiClient(deviceId = deviceId)
 
+            var failures = 0
             while (isActive && ServerConnectionManager.isConnected()) {
                 val local = settingsStore.settingsFlow.first()
                 SessionCredentials.updateFrom(local)
@@ -34,15 +35,20 @@ object ServerSettingsSync {
                 if (isValidBaseUrl(local.serverBaseUrl)) {
                     val remote = apiClient.fetchSettings(local.serverBaseUrl)
                     if (remote != null) {
+                        failures = 0
                         val merged = mergeSettings(local, remote)
                         if (merged != local) {
                             settingsStore.save(merged)
                             AppLogger.info("SettingsSync", "Applied server settings")
                         }
+                    } else {
+                        failures++
                     }
                 }
 
-                delay(intervalSec * 1000L)
+                // Back off exponentially while the server is unreachable
+                // instead of polling (and holding the radio tail) every sync.
+                delay(BatteryPolicy.backoffMs(intervalSec * 1000L, failures))
             }
         }
     }

@@ -118,6 +118,24 @@ class TelemetryCollector(
             .put("ram_usage_percent", resourceMonitor.ramUsagePercent())
     }
 
+    /**
+     * Image-only row for the 16 s image cadence. Carries no params: the
+     * server stores the frames and skips metrics (`image_only`), keeping
+     * the 128 s param series clean of repeated/stale values.
+     */
+    fun collectImageSnapshot(
+        rearFrameFile: File?,
+        frontFrameFile: File?,
+        quality: ImageQuality,
+    ): JSONObject {
+        return JSONObject()
+            .put("device_id", deviceId)
+            .put("recorded_at", Instant.now().toString())
+            .put("image_only", true)
+            .put("rear_camera_frame_base64", encodeFile(rearFrameFile, quality))
+            .put("front_camera_frame_base64", encodeFile(frontFrameFile, quality))
+    }
+
     private fun due(lastAt: Long, nowMs: Long, intervalSec: Int): Boolean {
         if (lastAt == 0L) return true
         return nowMs - lastAt >= intervalSec.coerceAtLeast(1) * 1000L

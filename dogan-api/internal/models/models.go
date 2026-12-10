@@ -114,6 +114,9 @@ type TelemetryPayload struct {
 	CPUUsagePercent          *float64     `json:"cpu_usage_percent,omitempty"`
 	RAMUsagePercent          *float64     `json:"ram_usage_percent,omitempty"`
 	Jolt                     float64      `json:"jolt"`
+	// ImageOnly marks 16 s-cadence frame rows: frames are stored, but no
+	// metrics row is written (params live on the 128 s cadence).
+	ImageOnly bool `json:"image_only"`
 }
 
 // DeviceTelemetrySnapshot is the web live dashboard shape (GET /devices/:id/telemetry).

@@ -425,9 +425,14 @@ class DoganApiClient(
 
         private fun createHttpClient(): OkHttpClient {
             return OkHttpClient.Builder()
-                .connectTimeout(30, TimeUnit.SECONDS)
-                .readTimeout(60, TimeUnit.SECONDS)
-                .writeTimeout(60, TimeUnit.SECONDS)
+                // Short timeouts + no transparent retries: every wasted
+                // radio second is battery. Queued telemetry is retried by
+                // the next upload batch instead of hammering inline.
+                .retryOnConnectionFailure(false)
+                .connectionPool(okhttp3.ConnectionPool(3, 5, TimeUnit.MINUTES))
+                .connectTimeout(15, TimeUnit.SECONDS)
+                .readTimeout(30, TimeUnit.SECONDS)
+                .writeTimeout(30, TimeUnit.SECONDS)
                 .sslSocketFactory(
                     SslWarningTrustManager.createSocketFactory(),
                     object : javax.net.ssl.X509TrustManager {

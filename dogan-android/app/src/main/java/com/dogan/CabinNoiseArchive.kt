@@ -24,6 +24,9 @@ class CabinNoiseArchive(context: Context) {
     @Volatile
     private var rmsPeak = 0.0
 
+    @Volatile
+    private var segmentHasAudio = false
+
     companion object {
         const val SAMPLE_RATE = 16_000
         const val SEGMENT_DURATION_MS = 10_000L
@@ -35,29 +38,45 @@ class CabinNoiseArchive(context: Context) {
         segmentId = indexDb.maxSegmentId()
     }
 
+    /**
+     * Arms a fresh segment lazily: no file or DB row exists until the first
+     * sample is actually archived, so a silent cabin costs zero storage I/O.
+     */
     fun startNewSegment() {
         closeCurrentSegment(null, null)
         segmentId++
-        segmentStartMs = System.currentTimeMillis()
+        segmentStartMs = 0L
         rmsPeak = 0.0
+        segmentHasAudio = false
+    }
+
+    private fun ensureSegmentFile(): RandomAccessFile? {
+        currentRaf?.let { return it }
+        segmentStartMs = System.currentTimeMillis()
         val file = File(audioDir, "segment_${segmentId}.wav")
         currentSegmentFile = file
-        currentRaf = RandomAccessFile(file, "rw")
-        writeWavHeader(currentRaf!!, 0)
-        indexDb.insertSegment(segmentId, segmentStartMs, null, null)
+        return RandomAccessFile(file, "rw").also { raf ->
+            writeWavHeader(raf, 0)
+            currentRaf = raf
+            segmentHasAudio = true
+            indexDb.insertSegment(segmentId, segmentStartMs, null, null)
+        }
     }
 
     fun writePcmSamples(samples: ShortArray, length: Int, rms: Double) {
-        val raf = currentRaf ?: return
         if (rms > rmsPeak) rmsPeak = rms
 
-        val elapsed = System.currentTimeMillis() - segmentStartMs
-        if (elapsed >= SEGMENT_DURATION_MS) {
+        if (segmentHasAudio && segmentStartMs > 0L &&
+            System.currentTimeMillis() - segmentStartMs >= SEGMENT_DURATION_MS
+        ) {
             closeCurrentSegment(null, null)
-            startNewSegment()
-            return
+            segmentId++
+            segmentStartMs = 0L
+            rmsPeak = 0.0
+            segmentHasAudio = false
         }
 
+        val raf = ensureSegmentFile() ?: return
         val buffer = ByteBuffer.allocate(length * 2).order(ByteOrder.LITTLE_ENDIAN)
         for (i in 0 until length) {
             buffer.putShort(samples[i])
@@ -66,13 +85,29 @@ class CabinNoiseArchive(context: Context) {
     }
 
     fun closeCurrentSegment(linkedAlertId: String?, mode: String?) {
-        val raf = currentRaf ?: return
-        val file = currentSegmentFile ?: return
+        val raf = currentRaf ?: run {
+            // Never opened (idle cabin): nothing to persist or upload.
+            segmentHasAudio = false
+            currentSegmentFile = null
+            return
+        }
+        val file = currentSegmentFile ?: run {
+            raf.close()
+            currentRaf = null
+            segmentHasAudio = false
+            return
+        }
         val dataSize = (raf.length() - 44).toInt().coerceAtLeast(0)
         raf.seek(0)
         writeWavHeader(raf, dataSize)
         raf.close()
         currentRaf = null
+        currentSegmentFile = null
+        segmentHasAudio = false
+        if (dataSize <= 0) {
+            file.delete()
+            return
+        }
         indexDb.updateSegment(segmentId, System.currentTimeMillis(), rmsPeak, linkedAlertId, mode)
         enforceRetention()
     }
@@ -81,7 +116,8 @@ class CabinNoiseArchive(context: Context) {
         closeCurrentSegment(null, null)
     }
 
-    fun getPendingUploads(): List<CabinNoiseSegment> = indexDb.getPendingUploads()
+    fun getPendingUploads(limit: Int = BatteryPolicy.DIAGNOSTIC_UPLOAD_BATCH) =
+        indexDb.getPendingUploads(limit)
 
     fun markUploaded(id: Long) = indexDb.markUploaded(id)
 
@@ -169,10 +205,10 @@ class CabinNoiseArchive(context: Context) {
             )
         }
 
-        fun getPendingUploads(): List<CabinNoiseSegment> {
+        fun getPendingUploads(limit: Int): List<CabinNoiseSegment> {
             val cursor = readableDatabase.rawQuery(
-                "SELECT id, start_ms, end_ms, rms_peak, linked_alert_id, mode, file_path FROM cabin_segments WHERE upload_status='pending' AND end_ms IS NOT NULL ORDER BY id ASC",
-                null,
+                "SELECT id, start_ms, end_ms, rms_peak, linked_alert_id, mode, file_path FROM cabin_segments WHERE upload_status='pending' AND end_ms IS NOT NULL ORDER BY id ASC LIMIT ?",
+                arrayOf(limit.coerceAtLeast(1).toString()),
             )
             val segments = mutableListOf<CabinNoiseSegment>()
             while (cursor.moveToNext()) {

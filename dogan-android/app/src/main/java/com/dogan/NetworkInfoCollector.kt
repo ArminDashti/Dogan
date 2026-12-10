@@ -79,8 +79,14 @@ object NetworkInfoCollector {
         }
     }
 
+    @Volatile private var cachedLocalIp: String? = null
+    @Volatile private var cachedLocalIpAtMs = 0L
+
     fun getLocalIpAddress(): String {
-        return try {
+        val cached = cachedLocalIp
+        val now = System.currentTimeMillis()
+        if (cached != null && now - cachedLocalIpAtMs < LOCAL_IP_CACHE_MS) return cached
+        val resolved = try {
             NetworkInterface.getNetworkInterfaces()?.toList()?.flatMap { it.inetAddresses.toList() }
                 ?.filterIsInstance<Inet4Address>()
                 ?.firstOrNull { !it.isLoopbackAddress }
@@ -88,7 +94,12 @@ object NetworkInfoCollector {
         } catch (_: Exception) {
             "0.0.0.0"
         }
+        cachedLocalIp = resolved
+        cachedLocalIpAtMs = now
+        return resolved
     }
+
+    private const val LOCAL_IP_CACHE_MS = 300_000L
 
     private fun getCellularGeneration(context: Context): String {
         return try {

@@ -14,9 +14,10 @@ enum class ImageUploadPolicy(val displayName: String) {
         val all = entries.toList()
 
         fun fromStoredValue(value: String?): ImageUploadPolicy = when (value?.lowercase()) {
-            "auto" -> AUTO
             "on_demand" -> ON_DEMAND
-            else -> ON_DEMAND
+            // Missing/unknown (incl. pre-spec installs with no key) defaults
+            // to Auto: images every 16 s. An explicit "on_demand" is honored.
+            else -> AUTO
         }
     }
 }

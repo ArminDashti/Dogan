@@ -374,7 +374,7 @@ private fun CopilotSection(
         Spacer(Modifier.height(8.dp))
         SwitchRow(
             title = "Keep CPU awake",
-            description = "Hold a partial wake lock while Copilot is armed.",
+            description = "Hold a partial wake lock while Copilot is armed. Off by default — it is the single biggest battery drain.",
             checked = settings.copilotHoldWakeLock,
             onCheckedChange = { checked ->
                 onSave({ it.copy(copilotHoldWakeLock = checked) }, emptyMap())
