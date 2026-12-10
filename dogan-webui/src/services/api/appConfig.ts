@@ -27,5 +27,18 @@ export async function resolveApiBaseUrl(): Promise<string> {
     return normalizeBaseUrl(fromVite)
   }
 
-  return normalizeBaseUrl(LOCAL_DEFAULT)
+  return normalizeBaseUrl(hostFallback())
+}
+
+// Last resort when no config/Vite URL is set. Never point a public origin at
+// localhost (the visitor's machine): dogan.* hosts pair with dogan-api.*.
+function hostFallback(): string {
+  const hostname = window.location.hostname
+  if (hostname === 'localhost' || hostname === '127.0.0.1') {
+    return LOCAL_DEFAULT
+  }
+  if (hostname.startsWith('dogan.')) {
+    return `https://dogan-api.${hostname.slice('dogan.'.length)}/dogan/api/v1`
+  }
+  return LOCAL_DEFAULT
 }

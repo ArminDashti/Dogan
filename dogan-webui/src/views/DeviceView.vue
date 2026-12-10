@@ -130,8 +130,8 @@ async function captureNow(): Promise<void> {
   captureMessage.value = null
   errorMessage.value = null
   try {
-    const response = await captureDeviceFrame(selectedDeviceId.value)
-    captureMessage.value = `Capture requested at ${new Date(response.capturedAt).toLocaleTimeString()}.`
+    await captureDeviceFrame(selectedDeviceId.value)
+    captureMessage.value = `Capture requested at ${new Date().toLocaleTimeString()}; the new image appears here when the phone sends it.`
     await loadLastImage(selectedDeviceId.value)
   } catch (error) {
     errorMessage.value = getErrorMessage(error, 'Unable to request a capture.')

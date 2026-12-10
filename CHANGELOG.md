@@ -1,5 +1,19 @@
 # Changelog
 
+## WebUI 1.1.1
+
+### Fixed
+- **Capture now never reached the phone:** The production WebUI image was built
+  without an API base URL, so `app-config.json` was empty and the bundle fell
+  back to `http://localhost:8080/dogan/api/v1` — the visitor's own machine. On
+  a PC with the local Docker stack running, the console silently talked to the
+  local (stale) API, so Capture-now asks landed in the local DB for an offline
+  device while the phone polls production. The fallback now derives
+  `dogan-api.*` from `dogan.*` hosts and only uses localhost on local hosts;
+  T3 images are built with `DOGAN_API_BASE_URL`/`VITE_API_BASE_URL` set. The
+  Device page capture message also shows the request time instead of the
+  previous frame's timestamp. WebUI `1.1.1`; API and Android unchanged.
+
 ## 4.1.0 / API 3.2.0 / WebUI 1.1.0
 
 ### Changed
