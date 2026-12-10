@@ -5,7 +5,7 @@ import ErrorAlert from '@/components/ErrorAlert.vue'
 import MetricChart from '@/components/MetricChart.vue'
 import { useSelectedDevice } from '@/composables/useSelectedDevice'
 import { fetchDeviceMetrics } from '@/services/api/metrics'
-import { getErrorMessage } from '@/services/api/errors'
+import { getErrorMessage, isApiError } from '@/services/api/errors'
 import {
   formatTehranDayLabel,
   formatTehranDateTime,
@@ -106,7 +106,14 @@ const METRICS: MetricDefinition[] = [
   },
 ]
 
-const { deviceId, deviceName, loading: loadingDevices, load: loadDevice } = useSelectedDevice()
+const {
+  devices,
+  deviceId,
+  deviceName,
+  loading: loadingDevices,
+  load: loadDevice,
+  setDevice,
+} = useSelectedDevice()
 
 const metrics = ref<DeviceMetrics | null>(null)
 const loading = ref(false)
@@ -200,6 +207,24 @@ async function loadMetrics(): Promise<void> {
     metrics.value = await fetchDeviceMetrics(deviceId.value, 'today_yesterday', BUCKET_SECONDS)
     lastLoadedAt.value = new Date()
   } catch (error) {
+    // A stale Settings default (e.g. a diag/test device with no readings) must
+    // not blank this page: fall back to the most recently active device that
+    // does have metrics, and make it the selected device.
+    if (isApiError(error) && error.status === 404) {
+      const candidates = devices.value
+        .filter((device) => device.id !== deviceId.value)
+        .sort((a, b) => (b.lastUpdate ?? '').localeCompare(a.lastUpdate ?? ''))
+      for (const candidate of candidates) {
+        try {
+          metrics.value = await fetchDeviceMetrics(candidate.id, 'today_yesterday', BUCKET_SECONDS)
+          lastLoadedAt.value = new Date()
+          void setDevice(candidate.id)
+          return
+        } catch {
+          // No metrics for this device either — try the next one.
+        }
+      }
+    }
     metrics.value = null
     errorMessage.value = getErrorMessage(error, 'Unable to load device metrics.')
   } finally {
