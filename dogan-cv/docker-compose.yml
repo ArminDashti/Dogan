@@ -1,0 +1,22 @@
+# Standalone dogan-cv: `docker compose up -d --build` in this directory.
+# Stateless — no volumes, no other Dogan services required.
+# Takes an image + a prompt on POST /analyze, returns the model analysis.
+name: dogan-cv
+
+services:
+  dogan-cv:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: ${CV_IMAGE_TAG:-dogan-cv:latest}
+    container_name: dogan-cv
+    ports:
+      - "${DOGAN_CV_PORT:-8090}:8090"
+    environment:
+      DOGAN_CV_LISTEN: ":8090"
+      OPENCODE_GO_API_KEY: ${OPENCODE_GO_API_KEY:-}
+      OPENCODE_GO_BASE_URL: ${OPENCODE_GO_BASE_URL:-https://pont.xaigrok.ir/api/v1}
+      OPENCODE_GO_MODEL: ${OPENCODE_GO_MODEL:-opencodego-glm-5.3-flash}
+      # Only used when a request sends no prompt.
+      OPENCODE_GO_PROMPT: ${OPENCODE_GO_PROMPT:-}
+    restart: unless-stopped

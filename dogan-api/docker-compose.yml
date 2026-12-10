@@ -11,13 +11,10 @@ services:
       - "8090"
     environment:
       DOGAN_CV_LISTEN: ":8090"
-      DOGAN_FRAMES_DIR: /data/frames
       OPENCODE_GO_API_KEY: ${OPENCODE_GO_API_KEY:-}
       OPENCODE_GO_BASE_URL: ${OPENCODE_GO_BASE_URL:-https://pont.xaigrok.ir/api/v1}
       OPENCODE_GO_MODEL: ${OPENCODE_GO_MODEL:-opencodego-glm-5.3-flash}
       OPENCODE_GO_PROMPT: ${OPENCODE_GO_PROMPT:-Detect the objects in this camera image, especially people and vehicles. Reply with ONLY a JSON object, no markdown, with fields analysis (one brief sentence about the scene) and detections (array of objects with label, confidence from 0 to 1, and box with x_min, y_min, x_max, y_max as integers normalized to 0-1000 of image width/height; x_min/y_min is the top-left corner, x_max/y_max the bottom-right). List every visible person and vehicle; if there are none, detections is an empty array.}
-    volumes:
-      - dogan-api-vol:/data
     networks:
       - t3-net
     restart: "no"

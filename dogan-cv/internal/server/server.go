@@ -1,31 +1,29 @@
 package server
 
 import (
+	"encoding/base64"
 	"encoding/json"
-	"errors"
+	"fmt"
 	"net/http"
-	"os"
-	"path/filepath"
 	"strings"
-	"time"
 
-	"github.com/dogan/dogan-cv/internal/frames"
 	"github.com/dogan/dogan-cv/internal/pont"
 )
 
+// Server is dogan-cv's HTTP surface: a standalone, stateless vision service.
+// It stores nothing — a caller POSTs an image and a prompt, and gets the
+// model's analysis back. Frame storage belongs to the caller (dogan-api).
 type Server struct {
-	framesDir string
-	pont      *pont.Client
+	pont *pont.Client
 }
 
-func New(framesDir string, client *pont.Client) *Server {
-	return &Server{framesDir: framesDir, pont: client}
+func New(client *pont.Client) *Server {
+	return &Server{pont: client}
 }
 
 func (server *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", server.health)
-	mux.HandleFunc("POST /frames", server.saveFrame)
 	mux.HandleFunc("POST /analyze", server.analyze)
 	return mux
 }
@@ -38,39 +36,15 @@ func (server *Server) health(writer http.ResponseWriter, _ *http.Request) {
 	})
 }
 
-type frameRequest struct {
-	DeviceID   string    `json:"device_id"`
-	CapturedAt time.Time `json:"captured_at"`
-	ImageData  string    `json:"image_data"`
-}
-
-func (server *Server) saveFrame(writer http.ResponseWriter, request *http.Request) {
-	var payload frameRequest
-	if err := json.NewDecoder(request.Body).Decode(&payload); err != nil {
-		writeError(writer, http.StatusBadRequest, "invalid request body")
-		return
-	}
-	capturedAt := payload.CapturedAt
-	if capturedAt.IsZero() {
-		capturedAt = time.Now().UTC()
-	}
-	path, err := frames.Persist(server.framesDir, payload.DeviceID, capturedAt, payload.ImageData)
-	if err != nil {
-		writeError(writer, http.StatusBadRequest, err.Error())
-		return
-	}
-	writeJSON(writer, http.StatusCreated, map[string]string{"path": path})
-}
-
 type analyzeRequest struct {
-	Path      string `json:"path"`
-	ImageData string `json:"image_data"`
+	// Image is the base64-encoded image bytes (a data: URL is also accepted).
+	Image     string `json:"image"`
 	Prompt    string `json:"prompt"`
 	SessionID string `json:"session_id"`
 	MimeType  string `json:"mime_type"`
 }
 
-// Detection is one object the vision model found in a frame; Box coordinates
+// Detection is one object the vision model found in an image; Box coordinates
 // are normalized to 0-1000 of image width/height.
 type Detection struct {
 	Label      string      `json:"label"`
@@ -103,7 +77,7 @@ func (server *Server) analyze(writer http.ResponseWriter, request *http.Request)
 		return
 	}
 
-	imageBytes, err := server.loadImage(payload)
+	imageBytes, err := decodeImage(payload.Image)
 	if err != nil {
 		writeError(writer, http.StatusBadRequest, err.Error())
 		return
@@ -179,23 +153,22 @@ func clampCoord(value int) int {
 	return value
 }
 
-func (server *Server) loadImage(payload analyzeRequest) ([]byte, error) {
-	if strings.TrimSpace(payload.ImageData) != "" {
-		return frames.Decode(payload.ImageData)
+func decodeImage(image string) ([]byte, error) {
+	payload := strings.TrimSpace(image)
+	if payload == "" {
+		return nil, fmt.Errorf("image is required")
 	}
-	path := strings.TrimSpace(payload.Path)
-	if path == "" {
-		return nil, errors.New("image_data or path is required")
+	if commaIndex := strings.Index(payload, ","); strings.HasPrefix(payload, "data:") && commaIndex != -1 {
+		payload = payload[commaIndex+1:]
 	}
-	relative, err := filepath.Rel(server.framesDir, path)
-	if err != nil || relative == ".." || strings.HasPrefix(relative, ".."+string(filepath.Separator)) {
-		return nil, errors.New("path is outside frames directory")
-	}
-	imageBytes, err := os.ReadFile(path)
+	decoded, err := base64.StdEncoding.DecodeString(payload)
 	if err != nil {
-		return nil, errors.New("failed to read image file")
+		return nil, fmt.Errorf("decode image: %w", err)
 	}
-	return imageBytes, nil
+	if len(decoded) == 0 {
+		return nil, fmt.Errorf("image is empty")
+	}
+	return decoded, nil
 }
 
 func writeError(writer http.ResponseWriter, status int, message string) {

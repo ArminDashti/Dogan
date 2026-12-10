@@ -36,7 +36,7 @@ func (s *stubMetricsStore) ListMetricsBuckets(deviceID string, from, to time.Tim
 func TestSubmitTelemetryPersistsJolt(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	store := &stubMetricsStore{}
-	handler := NewTelemetryHandler(store, nil, nil, nil, "")
+	handler := NewTelemetryHandler(store, nil, nil, "")
 
 	body, err := json.Marshal(map[string]any{
 		"device_id":       "device-1",

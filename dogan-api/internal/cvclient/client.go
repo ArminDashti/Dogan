@@ -51,30 +51,6 @@ func (client *Client) Enabled() bool {
 	return client != nil && client.baseURL != ""
 }
 
-type frameResponse struct {
-	Path  string `json:"path"`
-	Error string `json:"error"`
-}
-
-func (client *Client) SaveFrame(ctx context.Context, deviceID string, capturedAt time.Time, imageData string) (string, error) {
-	if !client.Enabled() {
-		return "", fmt.Errorf("dogan-cv is not configured")
-	}
-	payload := map[string]any{
-		"device_id":   deviceID,
-		"captured_at": capturedAt.UTC(),
-		"image_data":  imageData,
-	}
-	var parsed frameResponse
-	if err := client.post(ctx, "/frames", payload, &parsed); err != nil {
-		return "", err
-	}
-	if parsed.Path == "" {
-		return "", fmt.Errorf("dogan-cv returned an empty path")
-	}
-	return parsed.Path, nil
-}
-
 type analyzeResponse struct {
 	Analysis   string      `json:"analysis"`
 	Detections []Detection `json:"detections"`
@@ -91,7 +67,7 @@ func (client *Client) Analyze(ctx context.Context, imageBytes []byte, prompt, se
 		return Analysis{}, fmt.Errorf("image is empty")
 	}
 	payload := map[string]string{
-		"image_data": base64.StdEncoding.EncodeToString(imageBytes),
+		"image":      base64.StdEncoding.EncodeToString(imageBytes),
 		"prompt":     prompt,
 		"session_id": sessionID,
 		"mime_type":  "image/jpeg",
