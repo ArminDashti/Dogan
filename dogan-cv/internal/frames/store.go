@@ -17,14 +17,33 @@ func Persist(framesDir, deviceID string, capturedAt time.Time, imageData string)
 	return Write(framesDir, deviceID, capturedAt, decodedImage)
 }
 
+// IsJPEGData reports whether data looks like a complete JPEG (SOI ... EOI).
+// Zero-filled/truncated payloads must never reach disk: the API serves
+// stored files as image/jpeg, so garbage rendered as broken gallery images.
+func IsJPEGData(data []byte) bool {
+	if len(data) < 4 || data[0] != 0xff || data[1] != 0xd8 {
+		return false
+	}
+	end := len(data)
+	for end > 2 && data[end-1] == 0x00 {
+		end--
+	}
+	return data[end-2] == 0xff && data[end-1] == 0xd9
+}
+
 func Write(framesDir, deviceID string, capturedAt time.Time, imageBytes []byte) (string, error) {
 	if len(imageBytes) == 0 {
 		return "", fmt.Errorf("image is empty")
 	}
+	if !IsJPEGData(imageBytes) {
+		return "", fmt.Errorf("image is not a valid JPEG")
+	}
 	if err := os.MkdirAll(framesDir, 0o755); err != nil {
 		return "", fmt.Errorf("create frames directory: %w", err)
 	}
-	fileName := fmt.Sprintf("%s-%s.jpg", sanitize(deviceID), capturedAt.UTC().Format("060102-150405"))
+	// Rear+front (and same-second retries) share one capturedAt; a
+	// second-precision name made them overwrite each other's file.
+	fileName := fmt.Sprintf("%s-%s-%d.jpg", sanitize(deviceID), capturedAt.UTC().Format("060102-150405"), time.Now().UTC().UnixNano())
 	framePath := filepath.Join(framesDir, fileName)
 	if err := os.WriteFile(framePath, imageBytes, 0o644); err != nil {
 		return "", fmt.Errorf("write frame image: %w", err)

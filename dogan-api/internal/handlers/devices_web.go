@@ -166,6 +166,11 @@ func (handler *DevicesWebHandler) ListImages(context *gin.Context) {
 	baseURL := publicAPIBase(context)
 	images := make([]models.GalleryImage, 0, len(frames))
 	for _, frame := range frames {
+		if !store.IsValidJPEGFile(frame.Path) {
+			// Rows stored before ingest validation (e.g. zero-filled files):
+			// serving them renders broken tiles, so omit them from the gallery.
+			continue
+		}
 		imageURL := fmt.Sprintf("%s/images/%d", baseURL, frame.ID)
 		thumbURL := fmt.Sprintf("%s/images/%d/thumbnail", baseURL, frame.ID)
 		images = append(images, models.GalleryImage{
@@ -199,6 +204,10 @@ func (handler *DevicesWebHandler) GetImage(context *gin.Context) {
 		return
 	}
 
+	if !store.IsValidJPEGFile(frame.Path) {
+		context.JSON(http.StatusNotFound, models.ErrorResponse{Error: "image not found"})
+		return
+	}
 	context.File(frame.Path)
 }
 
@@ -220,6 +229,10 @@ func (handler *DevicesWebHandler) GetImageThumbnail(context *gin.Context) {
 		return
 	}
 
+	if !store.IsValidJPEGFile(frame.Path) {
+		context.JSON(http.StatusNotFound, models.ErrorResponse{Error: "image not found"})
+		return
+	}
 	thumbPath, err := store.EnsureThumbnail(frame.Path)
 	if err != nil {
 		context.JSON(http.StatusInternalServerError, models.ErrorResponse{Error: "failed to build thumbnail"})

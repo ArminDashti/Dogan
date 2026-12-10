@@ -119,6 +119,13 @@ class ApiClient {
     }
 
     const blob = await response.blob()
+    // A 200 can still carry non-image bytes (JSON/HTML error page, zero-filled
+    // file): as an <img> blob URL that renders as a broken image, so reject it
+    // and let callers fall back instead.
+    const contentType = response.headers.get('content-type') ?? blob.type
+    if (!contentType.startsWith('image/') || blob.size === 0) {
+      throw new ApiError('Server returned a non-image response.', response.status)
+    }
     return URL.createObjectURL(blob)
   }
 }
