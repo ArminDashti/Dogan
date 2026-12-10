@@ -27,6 +27,8 @@ const lightboxFullUrl = ref<string | null>(null)
 const lightboxLoading = ref(false)
 const deleting = ref(false)
 const flushing = ref(false)
+const deletingSelection = ref(false)
+const selectedIds = ref<string[]>([])
 const successMessage = ref<string | null>(null)
 const currentPage = ref(1)
 const totalCaptures = ref(0)
@@ -111,8 +113,48 @@ async function goToPage(page: number): Promise<void> {
   window.scrollTo({ top: 0 })
 }
 
+function isSelected(imageId: string): boolean {
+  return selectedIds.value.includes(imageId)
+}
+
+function toggleSelected(imageId: string): void {
+  selectedIds.value = isSelected(imageId)
+    ? selectedIds.value.filter((id) => id !== imageId)
+    : [...selectedIds.value, imageId]
+}
+
+async function deleteSelectedImages(): Promise<void> {
+  const ids = [...selectedIds.value]
+  if (ids.length === 0 || deletingSelection.value || flushing.value || deleting.value) {
+    return
+  }
+  if (!window.confirm(`Delete ${ids.length} selected captures? This cannot be undone.`)) {
+    return
+  }
+  deletingSelection.value = true
+  errorMessage.value = null
+  closeLightbox()
+  try {
+    const results = await Promise.allSettled(ids.map((id) => deleteImage(id)))
+    selectedIds.value = ids.filter((_, index) => results[index].status === 'rejected')
+    await loadPage(currentPage.value)
+    const page = Math.min(currentPage.value, totalPages.value)
+    await router.replace({ query: page > 1 ? { page: String(page) } : {} })
+    const deletedCount = ids.length - selectedIds.value.length
+    if (selectedIds.value.length === 0) {
+      successMessage.value = `Deleted ${deletedCount} captures.`
+    } else if (deletedCount === 0) {
+      errorMessage.value = 'Unable to delete the selected captures.'
+    } else {
+      successMessage.value = `Deleted ${deletedCount} of ${ids.length} captures.`
+    }
+  } finally {
+    deletingSelection.value = false
+  }
+}
+
 async function flushAllImages(): Promise<void> {
-  if (flushing.value || deleting.value || totalCaptures.value === 0) {
+  if (flushing.value || deleting.value || deletingSelection.value || totalCaptures.value === 0) {
     return
   }
   if (!window.confirm(`Delete all ${totalCaptures.value} captures? This cannot be undone.`)) {
@@ -123,6 +165,7 @@ async function flushAllImages(): Promise<void> {
   closeLightbox()
   try {
     const deleted = await deleteAllImages()
+    selectedIds.value = []
     await loadPage(1)
     await router.replace({ query: {} })
     successMessage.value = `Deleted ${deleted} captures.`
@@ -135,7 +178,7 @@ async function flushAllImages(): Promise<void> {
 
 async function deleteLightboxImage(): Promise<void> {
   const image = lightboxImage.value
-  if (!image || deleting.value || flushing.value) {
+  if (!image || deleting.value || flushing.value || deletingSelection.value) {
     return
   }
   if (!window.confirm('Delete this capture? This cannot be undone.')) {
@@ -146,6 +189,7 @@ async function deleteLightboxImage(): Promise<void> {
   closeLightbox()
   try {
     await deleteImage(image.id)
+    selectedIds.value = selectedIds.value.filter((id) => id !== image.id)
     await loadPage(currentPage.value)
     const page = Math.min(currentPage.value, totalPages.value)
     await router.replace({ query: page > 1 ? { page: String(page) } : {} })
@@ -181,10 +225,29 @@ onBeforeUnmount(() => {
         <span class="dot dot--accent" aria-hidden="true" />
         {{ totalCaptures }} captures
       </span>
+      <template v-if="selectedIds.length > 0">
+        <span class="pill pill--accent">{{ selectedIds.length }} selected</span>
+        <button
+          type="button"
+          class="btn btn--danger btn--sm"
+          :disabled="deletingSelection || flushing || deleting"
+          @click="deleteSelectedImages"
+        >
+          {{ deletingSelection ? 'Deleting…' : `Delete selected (${selectedIds.length})` }}
+        </button>
+        <button
+          type="button"
+          class="btn btn--ghost btn--sm"
+          :disabled="deletingSelection"
+          @click="selectedIds = []"
+        >
+          Clear
+        </button>
+      </template>
       <button
         type="button"
         class="btn btn--danger btn--sm"
-        :disabled="loading || deleting || flushing || totalCaptures === 0"
+        :disabled="loading || deleting || flushing || deletingSelection || totalCaptures === 0"
         @click="flushAllImages"
       >
         {{ flushing ? 'Flushing…' : 'Flush all' }}
@@ -215,11 +278,11 @@ onBeforeUnmount(() => {
       </div>
 
       <div v-else class="gallery-grid">
+        <div v-for="image in images" :key="image.id" class="gallery-tile-wrap">
         <button
-          v-for="image in images"
-          :key="image.id"
           type="button"
           class="gallery-tile"
+          :class="{ 'gallery-tile--selected': isSelected(image.id) }"
           :title="`${image.caption ?? 'Untitled capture'} — ${formatTehranDateTime(image.capturedAt)}`"
           :aria-label="`Open ${image.caption ?? 'captured image'} captured ${formatTehranDateTime(image.capturedAt)}`"
           @click="openLightbox(image)"
@@ -234,6 +297,18 @@ onBeforeUnmount(() => {
             <span class="text-white/55">{{ image.caption || 'Frame' }}</span>
           </span>
         </button>
+        <button
+          type="button"
+          class="gallery-tile__select"
+          :aria-pressed="isSelected(image.id)"
+          :aria-label="`${isSelected(image.id) ? 'Deselect' : 'Select'} capture from ${formatTehranDateTime(image.capturedAt)}`"
+          @click.stop="toggleSelected(image.id)"
+        >
+          <svg v-if="isSelected(image.id)" class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M5 12.5l4.5 4.5L19 7.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </button>
+        </div>
       </div>
 
       <nav v-if="!loading && totalPages > 1" class="gallery-pagination" aria-label="Gallery pages">
@@ -286,7 +361,7 @@ onBeforeUnmount(() => {
             <button
               type="button"
               class="btn btn--danger btn--sm cursor-pointer"
-              :disabled="deleting || flushing"
+              :disabled="deleting || flushing || deletingSelection"
               @click="deleteLightboxImage"
             >
               <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" aria-hidden="true">
