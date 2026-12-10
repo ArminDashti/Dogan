@@ -100,8 +100,10 @@ func New(applicationConfig config.Config) *gin.Engine {
 			protected.POST("/devices/:id/capture", devicesWebHandler.CaptureDeviceFrame)
 			protected.GET("/devices/:id/last-image", devicesWebHandler.GetDeviceLastImage)
 			protected.GET("/images", devicesWebHandler.ListImages)
+			protected.DELETE("/images", devicesWebHandler.DeleteAllImages)
 			protected.GET("/images/:id/thumbnail", devicesWebHandler.GetImageThumbnail)
 			protected.GET("/images/:id", devicesWebHandler.GetImage)
+			protected.DELETE("/images/:id", devicesWebHandler.DeleteImage)
 		}
 	}
 

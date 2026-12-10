@@ -3,7 +3,7 @@ import { onMounted, reactive, ref } from 'vue'
 import AppLayout from '@/components/AppLayout.vue'
 import ErrorAlert from '@/components/ErrorAlert.vue'
 import { fetchDevices } from '@/services/api/devices'
-import { fetchSettings, SENSOR_INTERVAL_DEFAULTS, updateSettings } from '@/services/api/settings'
+import { fetchSettings, updateSettings } from '@/services/api/settings'
 import { getErrorMessage } from '@/services/api/errors'
 import type { AppSettings, Device } from '@/types/api'
 
@@ -13,65 +13,11 @@ const saving = ref(false)
 const errorMessage = ref<string | null>(null)
 const successMessage = ref<string | null>(null)
 
-interface IntervalField {
-  key:
-    | 'imageIntervalSec'
-    | 'gpsIntervalSec'
-    | 'batteryIntervalSec'
-    | 'temperatureIntervalSec'
-    | 'noiseIntervalSec'
-    | 'joltIntervalSec'
-    | 'networkTypeIntervalSec'
-    | 'sim1SignalIntervalSec'
-    | 'sim2SignalIntervalSec'
-    | 'latencyIntervalSec'
-  label: string
-  help?: string
-}
-
-const intervalGroups: { title: string; code: string; fields: IntervalField[] }[] = [
-  {
-    title: 'Camera & location',
-    code: 'A',
-    fields: [
-      { key: 'imageIntervalSec', label: 'Camera image', help: 'How often the phone POSTs a frame.' },
-      { key: 'gpsIntervalSec', label: 'GPS', help: 'How often the phone updates GPS.' },
-    ],
-  },
-  {
-    title: 'Power & thermal',
-    code: 'B',
-    fields: [
-      { key: 'batteryIntervalSec', label: 'Battery level', help: 'How often the phone reports charge.' },
-      { key: 'temperatureIntervalSec', label: 'Battery temperature', help: 'How often the phone reports temperature.' },
-    ],
-  },
-  {
-    title: 'Motion & cabin',
-    code: 'C',
-    fields: [
-      { key: 'noiseIntervalSec', label: 'Noise', help: 'How often the phone updates cabin noise.' },
-      { key: 'joltIntervalSec', label: 'Jolt', help: 'How often the phone reports smoothed motion (m/s²).' },
-    ],
-  },
-  {
-    title: 'Network',
-    code: 'D',
-    fields: [
-      { key: 'networkTypeIntervalSec', label: 'Network type', help: 'How often the phone updates the network generation.' },
-      { key: 'sim1SignalIntervalSec', label: 'SIM 1 signal', help: 'How often the phone samples SIM 1.' },
-      { key: 'sim2SignalIntervalSec', label: 'SIM 2 signal', help: 'How often the phone samples SIM 2. Not sampled by the app yet.' },
-      { key: 'latencyIntervalSec', label: 'Latency', help: 'How often the phone measures server latency.' },
-    ],
-  },
-]
-
 const form = reactive<AppSettings>({
   notificationsEnabled: true,
   temperatureUnit: 'celsius',
   noiseAlertThresholdDb: 70,
   defaultDeviceId: undefined,
-  ...SENSOR_INTERVAL_DEFAULTS,
 })
 
 async function loadPageData(): Promise<void> {
@@ -115,7 +61,7 @@ onMounted(() => {
   <AppLayout
     title="Settings"
     kicker="operations / 06"
-    subtitle="Device selection, display, alerts and sensor timing."
+    subtitle="Device selection, display and alerts."
   >
     <template #actions>
       <button
@@ -224,38 +170,6 @@ onMounted(() => {
             </div>
           </section>
 
-          <section id="sensors">
-            <div class="section-label mb-2">04 / Sensor intervals</div>
-            <p class="mb-2.5 text-xs text-[var(--faint)]">Seconds between phone updates for each sensor.</p>
-
-            <div class="interval-grid">
-              <div v-for="group in intervalGroups" :key="group.title" class="panel panel--flush">
-                <div class="panel-head">
-                  <div class="panel-head__main">
-                    <span class="panel-label">{{ group.code }} · {{ group.title }}</span>
-                  </div>
-                </div>
-                <div v-for="field in group.fields" :key="field.key" class="settings-row">
-                  <div class="min-w-0">
-                    <p class="settings-row__label">{{ field.label }}</p>
-                    <p v-if="field.help" class="settings-row__help">{{ field.help }}</p>
-                  </div>
-                  <div class="settings-row__control">
-                    <input
-                      v-model.number="form[field.key]"
-                      type="number"
-                      min="1"
-                      max="3600"
-                      step="1"
-                      class="input interval-input"
-                      :aria-label="`${field.label} interval in seconds`"
-                    />
-                  </div>
-                </div>
-              </div>
-            </div>
-          </section>
-
           <div class="settings-save">
             <p class="mr-auto font-mono text-[0.5625rem] uppercase tracking-[0.12em] text-[var(--faint)]">
               Settings sync to the API
@@ -271,26 +185,11 @@ onMounted(() => {
           <a href="#device"><span>01</span> Device</a>
           <a href="#display"><span>02</span> Display</a>
           <a href="#alerts"><span>03</span> Alerts</a>
-          <a href="#sensors"><span>04</span> Sensor intervals</a>
           <p class="mt-3 border-t border-[var(--border)] pt-3 text-[0.6875rem] leading-relaxed text-[var(--faint)]">
-            Sensor timing is delivered to the Android handset. Copilot settings stay on the device.
+            The phone sends telemetry and images only when the server requests them (Device → Capture now). Copilot settings stay on the device.
           </p>
         </aside>
       </div>
     </div>
   </AppLayout>
 </template>
-
-<style scoped>
-.interval-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(19rem, 1fr));
-  gap: 0.75rem;
-}
-
-.interval-input {
-  width: 5rem;
-  min-width: 5rem;
-  text-align: right;
-}
-</style>

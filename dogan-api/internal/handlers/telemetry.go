@@ -70,6 +70,7 @@ func (handler *TelemetryHandler) SubmitTelemetry(context *gin.Context) {
 
 	record := models.DeviceMetricsRecord{
 		DeviceID:         payload.DeviceID,
+		DeviceName:       payload.DeviceName,
 		BatteryLevel:     &batteryLevel,
 		SignalStrength:   &signal,
 		Sim1SignalDbm:    sim1,

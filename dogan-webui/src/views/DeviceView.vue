@@ -49,10 +49,6 @@ function statusLabel(status: Device['status'] | undefined): string {
   return 'Unknown'
 }
 
-function shortId(id: string): string {
-  return id.length > 12 ? `${id.slice(0, 8)}…` : id
-}
-
 function formatPercent(value: number | undefined): string {
   return value === undefined || Number.isNaN(value) ? '—' : `${Math.round(value)}%`
 }
@@ -243,7 +239,6 @@ onUnmounted(() => {
           >
             <span :class="statusClass(device.status)" aria-hidden="true" />
             <span class="device-chip__name">{{ device.name || 'Unnamed unit' }}</span>
-            <span class="device-chip__id mono">{{ shortId(device.id) }}</span>
             <span class="device-chip__battery mono">{{ formatPercent(device.batteryPercent) }}</span>
           </button>
           <span class="device-strip__meta mono">auto-refresh 5s</span>
@@ -396,11 +391,6 @@ onUnmounted(() => {
 
 .device-chip__name {
   font-weight: 500;
-}
-
-.device-chip__id {
-  font-size: 0.625rem;
-  color: var(--faint);
 }
 
 .device-chip__battery {

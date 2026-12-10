@@ -165,7 +165,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             try {
                 val current = _settings.value ?: store.settingsFlow.first()
                 SessionCredentials.updateFrom(current)
-                val tester = ConnectivityTester(DoganApiClient(deviceId = deviceId))
+                val tester = ConnectivityTester(
+                    DoganApiClient(
+                        deviceId = deviceId,
+                        deviceName = DeviceIdentity.resolveDeviceName(app),
+                    ),
+                )
                 val results = withContext(Dispatchers.IO) {
                     block(tester, current.serverBaseUrl)
                 }

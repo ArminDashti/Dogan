@@ -41,14 +41,17 @@ class CaptureService : Service(), LifecycleOwner {
         private const val MOTION_CHANNEL = "dogan_motion_channel"
         private const val NOTIF_ID = 81
         private const val WORK_WAKE_LOCK_MS = 30_000L
-        private const val DEFAULT_TELEMETRY_INTERVAL_MS = 1_000L
+        // Internal transport cadences only — no interval settings. The server holds
+        // the ask long-poll for this long; the server clamps to its own maximum.
+        private const val SERVER_ASK_WAIT_SEC = 20
+        // Per-cycle bounds so legacy backlogs cannot starve ask handling.
+        private const val MAX_BACKLOG_ROWS_PER_CYCLE = 10
+        private const val MAX_DIAGNOSTIC_SEGMENTS_PER_CYCLE = 5
+        private const val LOCATION_UPDATE_INTERVAL_MS = 5_000L
         private const val ERROR_RETRY_DELAY_MS = 5_000L
-        private const val MIN_LOOP_DELAY_MS = 250L
-        private const val DIAGNOSTIC_UPLOAD_INTERVAL_MS = 30_000L
-        private const val KEEP_ALIVE_INTERVAL_MS = 5_000L
         private const val WATCHDOG_INTERVAL_MS = 15_000L
-        private const val WATCHDOG_GRACE_MS = 30_000L
-        private const val HEARTBEAT_LOG_INTERVAL_MS = 60_000L
+        // Exceeds the worst legitimate ask-cycle stall (long-poll + camera + upload).
+        private const val SERVER_POLL_STALL_TIMEOUT_MS = 180_000L
         private const val CAPTURE_LATCH_TIMEOUT_SEC = 15L
     }
 
@@ -57,7 +60,9 @@ class CaptureService : Service(), LifecycleOwner {
 
     private val settingsStore by lazy { SettingsStore(this) }
     private val deviceId by lazy { DeviceIdentity.resolveDeviceId(this) }
-    private val apiClient by lazy { DoganApiClient(deviceId = deviceId) }
+    private val apiClient by lazy {
+        DoganApiClient(deviceId = deviceId, deviceName = DeviceIdentity.resolveDeviceName(this))
+    }
     private val io = Executors.newSingleThreadExecutor()
     private val captureCallbackExecutor = Executors.newSingleThreadExecutor()
 
@@ -81,17 +86,11 @@ class CaptureService : Service(), LifecycleOwner {
 
     private val loopLock = Any()
     private var loopScope: CoroutineScope? = null
-    private var telemetryJob: Job? = null
-    private var uploadJob: Job? = null
-    private var diagnosticUploadJob: Job? = null
-    private var keepAliveJob: Job? = null
+    private var serverAskJob: Job? = null
     private var watchdogJob: Job? = null
 
     @Volatile
-    private var lastTelemetryCycleAt = 0L
-
-    @Volatile
-    private var lastHeartbeatLogAt = 0L
+    private var lastServerAskCycleAt = 0L
 
     private val loopExceptionHandler = CoroutineExceptionHandler { _, throwable ->
         if (throwable is CancellationException) return@CoroutineExceptionHandler
@@ -103,9 +102,6 @@ class CaptureService : Service(), LifecycleOwner {
 
     @Volatile private var cachedSettings: AppSettings? = null
     @Volatile private var lastMotionTriggeredCaptureAt = 0L
-    @Volatile private var lastScreenWakeAt = 0L
-    @Volatile private var lastWatcherFrameAt = 0L
-    @Volatile private var lastLatencySampleAt = 0L
     @Volatile private var lastDisconnectedLogAt = 0L
     @Volatile private var holdWakeLockIndefinitely = false
 
@@ -187,10 +183,6 @@ class CaptureService : Service(), LifecycleOwner {
         applyAmbientLightSafely(settings)
         applySoundMonitoringSafely(settings)
 
-        if (ServerConnectionManager.isConnected()) {
-            ServerSettingsSync.start(this)
-        }
-
         applySensitivity(settings)
         logModeActivated(settings.operatingMode)
     }
@@ -210,14 +202,11 @@ class CaptureService : Service(), LifecycleOwner {
         applySensitivity(settings)
         logModeActivated(settings.operatingMode)
         startForeground(NOTIF_ID, buildNotification())
-        if (ServerConnectionManager.isConnected() && isValidBaseUrl(settings.serverBaseUrl)) {
-            ServerSettingsSync.start(this)
-        }
     }
 
     private fun startLocationTracking(settings: AppSettings) {
         locationTracker.start(
-            settings.gpsIntervalSec * 1000L,
+            LOCATION_UPDATE_INTERVAL_MS,
             settings.gpsAccuracyForMode(settings.operatingMode).toPriority(),
         )
     }
@@ -263,7 +252,7 @@ class CaptureService : Service(), LifecycleOwner {
     private fun shouldSampleNoiseTelemetry(settings: AppSettings): Boolean {
         if (!audioCapture.hasRecordPermission()) return false
         if (settings.soundMonitoringEnabled) return true
-        return settings.operatingMode == OperatingMode.WATCHER && settings.noiseIntervalSec > 0
+        return settings.operatingMode == OperatingMode.WATCHER
     }
 
     private fun applySensitivity(settings: AppSettings) {
@@ -289,10 +278,7 @@ class CaptureService : Service(), LifecycleOwner {
         synchronized(loopLock) {
             loopScope?.cancel()
             loopScope = null
-            telemetryJob = null
-            uploadJob = null
-            diagnosticUploadJob = null
-            keepAliveJob = null
+            serverAskJob = null
             watchdogJob = null
         }
         AppLogger.activeModeSection = null
@@ -333,20 +319,20 @@ class CaptureService : Service(), LifecycleOwner {
         if (!running) return
         val scope = ensureLoopScope()
         synchronized(loopLock) {
-            if (telemetryJob?.isActive != true) telemetryJob = scope.launch { runTelemetryLoop() }
-            if (uploadJob?.isActive != true) uploadJob = scope.launch { runUploadLoop() }
-            if (diagnosticUploadJob?.isActive != true) {
-                diagnosticUploadJob = scope.launch { runDiagnosticUploadLoop() }
-            }
-            if (keepAliveJob?.isActive != true) keepAliveJob = scope.launch { runKeepAliveLoop() }
+            if (serverAskJob?.isActive != true) serverAskJob = scope.launch { runServerAskLoop() }
             if (watchdogJob?.isActive != true) watchdogJob = scope.launch { runWatchdog() }
         }
     }
 
-    private suspend fun runTelemetryLoop() {
+    /**
+     * Server-driven send loop: long-polls pending actions and only collects/uploads
+     * telemetry or images when the server asks. No interval settings gate sending.
+     */
+    private suspend fun runServerAskLoop() {
         while (running) {
-            lastTelemetryCycleAt = System.currentTimeMillis()
-            var sleepMs = DEFAULT_TELEMETRY_INTERVAL_MS
+            // Stamp at cycle start too: a long (but legitimate) cycle must not trip
+            // the watchdog into cancelling and restarting it mid-flight.
+            lastServerAskCycleAt = System.currentTimeMillis()
             try {
                 val settings = runBlocking { settingsStore.settingsFlow.first() }
                 cachedSettings = settings
@@ -354,10 +340,17 @@ class CaptureService : Service(), LifecycleOwner {
                 AppLogger.activeModeSection = LogSection.forOperatingMode(settings.operatingMode)
                 applySensitivity(settings)
                 configureWakeLockForMode(settings)
-                sleepMs = settings.fastestSensorIntervalMs
+                applyAmbientLightSafely(settings)
+                applySoundMonitoringSafely(settings)
 
                 if (ServerConnectionManager.isConnected() && isValidBaseUrl(settings.serverBaseUrl)) {
-                    collectTelemetryCycle(settings)
+                    ServerSettingsSync.syncOnce(applicationContext)
+                    val asks = fetchServerAsks(settings.serverBaseUrl)
+                    if (!asks.isNullOrEmpty()) {
+                        handleServerAsks(settings, asks)
+                    }
+                    drainBacklog(settings)
+                    flushDiagnosticUploads(settings)
                     telemetryDatabase.purgeOlderThan(settings.telemetryRetentionHours)
                     AppLogger.purgeOlderThan(this@CaptureService, settings.logRetentionDays)
                 } else if (settings.operatingMode != OperatingMode.OFF) {
@@ -367,63 +360,90 @@ class CaptureService : Service(), LifecycleOwner {
                         val reason = if (!isValidBaseUrl(settings.serverBaseUrl)) {
                             "invalid API URL ${settings.serverBaseUrl}"
                         } else {
-                            "not connected — open Connectivity and Connect"
+                            "not connected - open Connectivity and Connect"
                         }
-                        AppLogger.warn("Telemetry", "Skipping capture/upload: $reason")
+                        AppLogger.warn("Telemetry", "Waiting for server asks: $reason")
                     }
-                }
-
-                applyAmbientLightSafely(settings)
-                applySoundMonitoringSafely(settings)
-                val heartbeatNow = System.currentTimeMillis()
-                if (heartbeatNow - lastHeartbeatLogAt >= HEARTBEAT_LOG_INTERVAL_MS) {
-                    lastHeartbeatLogAt = heartbeatNow
-                    AppLogger.info(
-                        "Telemetry",
-                        "Cycle heartbeat mode=${settings.operatingMode.name} interval=${sleepMs}ms",
-                    )
+                    delay(ERROR_RETRY_DELAY_MS)
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (outOfMemory: OutOfMemoryError) {
-                AppLogger.warn("Telemetry", "Cycle out of memory: ${outOfMemory.message}")
-                sleepMs = ERROR_RETRY_DELAY_MS
+                AppLogger.warn("Telemetry", "Ask cycle out of memory: ${outOfMemory.message}")
+                delay(ERROR_RETRY_DELAY_MS)
             } catch (failure: Throwable) {
                 AppLogger.error(
                     "Telemetry",
-                    "Cycle failed: ${failure.javaClass.simpleName}: ${failure.message}",
+                    "Ask cycle failed: ${failure.javaClass.simpleName}: ${failure.message}",
                 )
-                sleepMs = ERROR_RETRY_DELAY_MS
+                delay(ERROR_RETRY_DELAY_MS)
             }
-            delay(sleepMs.coerceAtLeast(MIN_LOOP_DELAY_MS))
+            lastServerAskCycleAt = System.currentTimeMillis()
         }
     }
 
-    private fun collectTelemetryCycle(settings: AppSettings) {
-        try {
-            collectAndEnqueueTelemetry(settings, dropFrames = false)
+    /** Uploads a bounded slice of the legacy queue so it drains without starving asks. */
+    private fun drainBacklog(settings: AppSettings) {
+        var stats: TelemetryUploader.UploadStats? = null
+        withTimedWakeLock {
+            stats = telemetryUploader.uploadPending(
+                settings.serverBaseUrl,
+                MAX_BACKLOG_ROWS_PER_CYCLE,
+            )
+        }
+        val result = stats ?: return
+        if (result.uploaded > 0 || result.failed > 0) {
+            AppLogger.info(
+                "Telemetry",
+                "Backlog upload ok=${result.uploaded} failed=${result.failed} remaining=${result.remaining}",
+            )
+        }
+    }
+
+    /**
+     * Collects for the asks and sends the row directly (ahead of any legacy
+     * backlog); on failure the row is queued for a later backlog drain. Acks
+     * the asks this capture satisfied (image asks only with frames attached).
+     */
+    private fun handleServerAsks(settings: AppSettings, asks: List<Pair<Long, Boolean>>) {
+        val includeFrames = asks.any { it.second }
+        val payload = collectWithFallback(settings, includeFrames)
+        if (payload == null) {
+            AppLogger.warn(
+                "Actions",
+                "Server ask(s) ${asks.map { it.first }} produced no telemetry; left pending",
+            )
+            return
+        }
+        val framesAttached = telemetryHasAttachedFrames(payload)
+        val sentDirectly = apiClient.submitTelemetry(settings.serverBaseUrl, payload)
+        if (sentDirectly) {
+            AppLogger.info("Actions", "Ask telemetry uploaded (frames=$framesAttached)")
+        } else {
+            telemetryDatabase.enqueue(payload)
+            AppLogger.warn("Telemetry", "Direct ask upload failed; queued for backlog upload")
+        }
+        val satisfied = asks.filter { (_, wantsFrames) -> !wantsFrames || framesAttached }
+        acknowledgePendingActions(settings.serverBaseUrl, satisfied.map { it.first })
+    }
+
+    private fun collectWithFallback(settings: AppSettings, includeFrames: Boolean): JSONObject? {
+        return try {
+            collectPayload(settings, includeFrames)
         } catch (outOfMemory: OutOfMemoryError) {
+            if (!includeFrames) throw outOfMemory
             AppLogger.warn(
                 "Telemetry",
                 "Out of memory while embedding frames; retrying snapshot without frames",
             )
-            collectAndEnqueueTelemetry(settings, dropFrames = true)
+            collectPayload(settings, includeFrames = false)
         }
     }
 
-    private fun collectAndEnqueueTelemetry(settings: AppSettings, dropFrames: Boolean) {
+    private fun collectPayload(settings: AppSettings, includeFrames: Boolean): JSONObject? {
+        var payload: JSONObject? = null
         withTimedWakeLock {
-            val includeFrames = !dropFrames && shouldIncludeFrames(settings)
-            val pendingActionIds = if (dropFrames) emptyList() else pendingCaptureActionIds(settings)
-            val forceCapture = pendingActionIds.isNotEmpty()
-            val needFrames = !dropFrames && (includeFrames || forceCapture)
-            var takeStill = needFrames
-            if (takeStill && !forceCapture && settings.operatingMode == OperatingMode.WATCHER) {
-                val now = System.currentTimeMillis()
-                if (now - lastWatcherFrameAt < settings.captureIntervalMs) {
-                    takeStill = false
-                }
-            }
+            var takeStill = includeFrames
 
             var rearFile: File? = null
             var frontFile: File? = null
@@ -476,72 +496,75 @@ class CaptureService : Service(), LifecycleOwner {
                         }
                     }
                     latch.await(CAPTURE_LATCH_TIMEOUT_SEC, java.util.concurrent.TimeUnit.SECONDS)
-                    if (settings.operatingMode == OperatingMode.WATCHER &&
-                        (rearFile != null || frontFile != null)
-                    ) {
-                        lastWatcherFrameAt = System.currentTimeMillis()
-                    }
                     if (takeStill && rearFile == null && frontFile == null) {
                         AppLogger.warn(
                             "Capture",
-                            "Still capture requested but no JPEG (${settings.activeCamera}, policy=${settings.imageUploadPolicyForMode(settings.operatingMode)})",
+                            "Still capture requested but no JPEG (${settings.activeCamera})",
                         )
                     }
                 }
 
-                val now = System.currentTimeMillis()
-                val latency = if (lastLatencySampleAt == 0L ||
-                    now - lastLatencySampleAt >= settings.latencyIntervalSec * 1000L
-                ) {
-                    lastLatencySampleAt = now
-                    apiClient.pingHealthWithLatency(settings.serverBaseUrl)?.latencyMs ?: -1L
-                } else {
-                    -1L
-                }
+                val latency = apiClient.pingHealthWithLatency(settings.serverBaseUrl)?.latencyMs ?: -1L
 
                 val embedFrames = takeStill && (rearFile != null || frontFile != null)
-                val payload = telemetryCollector.collectSnapshot(
+                val snapshot = telemetryCollector.collectSnapshot(
                     rearFile,
                     frontFile,
                     latency,
                     embedFrames,
                     settings,
                 )
-                val rearLen = payload.optString("rear_camera_frame_base64").length
-                val frontLen = payload.optString("front_camera_frame_base64").length
+                val rearLen = snapshot.optString("rear_camera_frame_base64").length
+                val frontLen = snapshot.optString("front_camera_frame_base64").length
                 if (embedFrames) {
                     AppLogger.info(
                         "Capture",
-                        "Enqueue telemetry with frames rear=${rearLen}b front=${frontLen}b",
+                        "Collected telemetry with frames rear=${rearLen}b front=${frontLen}b",
                     )
                 }
-                telemetryDatabase.enqueue(payload)
-                if (forceCapture && telemetryHasAttachedFrames(payload)) {
-                    acknowledgePendingActions(settings.serverBaseUrl, pendingActionIds)
-                }
+                payload = snapshot
             } finally {
                 rearFile?.delete()
                 frontFile?.delete()
             }
         }
+        return payload
     }
 
-    private fun shouldIncludeFrames(settings: AppSettings): Boolean {
-        if (settings.operatingMode == OperatingMode.WATCHER) return true
-        return settings.imageUploadPolicyForMode(settings.operatingMode) == ImageUploadPolicy.AUTO
-    }
-
-    private fun pendingCaptureActionIds(settings: AppSettings): List<Long> {
-        val actions = apiClient.fetchPendingActions(settings.serverBaseUrl) ?: return emptyList()
-        val actionIds = ArrayList<Long>(actions.length())
+    /**
+     * Long-polls the server for pending asks. Returns null on transport/auth
+     * failure (after a backoff delay); an empty list means the server asked
+     * nothing during the wait.
+     */
+    private suspend fun fetchServerAsks(baseUrl: String): List<Pair<Long, Boolean>>? {
+        val actions = apiClient.fetchPendingActions(baseUrl, SERVER_ASK_WAIT_SEC)
+        if (actions == null) {
+            AppLogger.warn("Actions", "Pending-ask poll failed (no response); backing off")
+            delay(ERROR_RETRY_DELAY_MS)
+            return null
+        }
+        AppLogger.info("Actions", "Pending-ask poll returned ${actions.length()} ask(s)")
+        val asks = ArrayList<Pair<Long, Boolean>>()
         for (index in 0 until actions.length()) {
             val action = actions.optJSONObject(index) ?: continue
             val actionId = action.optLong("id", 0L)
             if (actionId > 0L) {
-                actionIds.add(actionId)
+                asks.add(actionId to actionIncludesFrames(action.optString("action_type")))
             }
         }
-        return actionIds
+        if (asks.isNotEmpty()) {
+            AppLogger.info(
+                "Actions",
+                "Server asked ${asks.size} action(s), frames=${asks.any { it.second }}",
+            )
+        }
+        return asks
+    }
+
+    private fun actionIncludesFrames(actionType: String): Boolean = when (actionType.lowercase()) {
+        // Data-only asks; "capture" and any legacy/unknown ask carry an image.
+        "telemetry", "send_telemetry", "data", "send_data" -> false
+        else -> true
     }
 
     private fun telemetryHasAttachedFrames(payload: JSONObject): Boolean {
@@ -557,126 +580,51 @@ class CaptureService : Service(), LifecycleOwner {
         }
     }
 
-    private suspend fun runUploadLoop() {
-        while (running) {
-            var sleepMs = DEFAULT_TELEMETRY_INTERVAL_MS
-            try {
-                val settings = cachedSettings ?: runBlocking { settingsStore.settingsFlow.first() }
-                sleepMs = settings.uploadIntervalMs.coerceAtLeast(
-                    SettingsStore.MIN_UPLOAD_INTERVAL_SEC * 1000L,
+    /** Bounded pass over queued cabin-noise segments; called once per ask cycle. */
+    private fun flushDiagnosticUploads(settings: AppSettings) {
+        try {
+            for (segment in cabinNoiseArchive.getPendingUploads().take(MAX_DIAGNOSTIC_SEGMENTS_PER_CYCLE)) {
+                if (!segment.file.exists()) continue
+                val metadata = JSONObject()
+                    .put("segment_id", segment.id)
+                    .put("start_ms", segment.startMs)
+                    .put("end_ms", segment.endMs)
+                    .put("rms_peak", segment.rmsPeak)
+                    .put("linked_alert_id", segment.linkedAlertId)
+                    .put("mode", segment.mode)
+                    .put("device_id", deviceId)
+                val uploaded = apiClient.submitDiagnosticAudio(
+                    settings.serverBaseUrl,
+                    segment.file,
+                    metadata,
                 )
-                if (ServerConnectionManager.isConnected() && isValidBaseUrl(settings.serverBaseUrl)) {
-                    withTimedWakeLock {
-                        val stats = telemetryUploader.uploadPending(settings.serverBaseUrl)
-                        if (stats.uploaded > 0 || stats.failed > 0) {
-                            AppLogger.info(
-                                "Telemetry",
-                                "Upload batch ok=${stats.uploaded} failed=${stats.failed} remaining=${stats.remaining}",
-                            )
-                        }
-                    }
-                }
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (failure: Throwable) {
-                AppLogger.warn(
-                    "Telemetry",
-                    "Upload loop failed: ${failure.javaClass.simpleName}: ${failure.message}",
-                )
-                sleepMs = ERROR_RETRY_DELAY_MS
+                if (uploaded) cabinNoiseArchive.markUploaded(segment.id)
             }
-            delay(sleepMs.coerceAtLeast(MIN_LOOP_DELAY_MS))
+        } catch (failure: Throwable) {
+            AppLogger.warn(
+                "Diagnostics",
+                "Audio upload failed: ${failure.javaClass.simpleName}: ${failure.message}",
+            )
         }
     }
 
-    private suspend fun runDiagnosticUploadLoop() {
-        while (running) {
-            var sleepMs = DIAGNOSTIC_UPLOAD_INTERVAL_MS
-            try {
-                val settings = cachedSettings
-                if (settings != null && ServerConnectionManager.isConnected()) {
-                    for (segment in cabinNoiseArchive.getPendingUploads()) {
-                        if (!segment.file.exists()) continue
-                        val metadata = JSONObject()
-                            .put("segment_id", segment.id)
-                            .put("start_ms", segment.startMs)
-                            .put("end_ms", segment.endMs)
-                            .put("rms_peak", segment.rmsPeak)
-                            .put("linked_alert_id", segment.linkedAlertId)
-                            .put("mode", segment.mode)
-                            .put("device_id", deviceId)
-                        val uploaded = apiClient.submitDiagnosticAudio(
-                            settings.serverBaseUrl,
-                            segment.file,
-                            metadata,
-                        )
-                        if (uploaded) cabinNoiseArchive.markUploaded(segment.id)
-                    }
-                }
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (failure: Throwable) {
-                AppLogger.warn(
-                    "Diagnostics",
-                    "Audio upload loop failed: ${failure.javaClass.simpleName}: ${failure.message}",
-                )
-                sleepMs = ERROR_RETRY_DELAY_MS
-            }
-            delay(sleepMs.coerceAtLeast(MIN_LOOP_DELAY_MS))
-        }
-    }
-
-    private suspend fun runKeepAliveLoop() {
-        while (running) {
-            var sleepMs = KEEP_ALIVE_INTERVAL_MS
-            try {
-                val settings = runBlocking { settingsStore.settingsFlow.first() }
-                maybeWakeScreen(settings)
-                sleepMs = if (settings.screenOnIntervalMin > 0) {
-                    minOf(30_000L, settings.screenOnIntervalMin * 60_000L / 2)
-                } else {
-                    30_000L
-                }
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (failure: Throwable) {
-                AppLogger.warn(
-                    "KeepAlive",
-                    "Keep-alive loop failed: ${failure.javaClass.simpleName}: ${failure.message}",
-                )
-                sleepMs = 30_000L
-            }
-            delay(sleepMs.coerceAtLeast(KEEP_ALIVE_INTERVAL_MS))
-        }
-    }
 
     private suspend fun runWatchdog() {
         while (running) {
             delay(WATCHDOG_INTERVAL_MS)
             if (!running) return
-            val settings = cachedSettings ?: continue
-            val interval = settings.fastestSensorIntervalMs.coerceAtLeast(MIN_LOOP_DELAY_MS)
-            val stalledFor = System.currentTimeMillis() - lastTelemetryCycleAt
-            if (stalledFor <= interval * 3 + WATCHDOG_GRACE_MS) continue
+            if (lastServerAskCycleAt == 0L) continue
+            val stalledFor = System.currentTimeMillis() - lastServerAskCycleAt
+            if (stalledFor <= SERVER_POLL_STALL_TIMEOUT_MS) continue
             AppLogger.warn(
                 "Telemetry",
-                "Watchdog: no telemetry cycle for ${stalledFor}ms; restarting loop",
+                "Watchdog: no server-ask cycle for ${stalledFor}ms; restarting loop",
             )
             synchronized(loopLock) {
-                telemetryJob?.cancel()
-                telemetryJob = ensureLoopScope().launch { runTelemetryLoop() }
+                serverAskJob?.cancel()
+                serverAskJob = ensureLoopScope().launch { runServerAskLoop() }
             }
         }
-    }
-
-    private fun maybeWakeScreen(settings: AppSettings) {
-        if (settings.screenOnIntervalMin <= 0) return
-        val now = System.currentTimeMillis()
-        val intervalMs = settings.screenOnIntervalMin * 60_000L
-        if (now - lastScreenWakeAt < intervalMs) return
-        lastScreenWakeAt = now
-        ScreenWakeHelper.wakeScreen(this)
-        AppLogger.info("KeepAlive", "Screen wake pulse (${settings.screenOnIntervalMin} min interval)")
     }
 
     private fun isValidBaseUrl(baseUrl: String): Boolean {
@@ -695,12 +643,14 @@ class CaptureService : Service(), LifecycleOwner {
             AppLogger.warn("Server", "Cannot auto-connect: missing credentials")
             return
         }
-        val connected = ServerConnectionManager.connect(applicationContext, settings)
-        if (connected) {
-            AppLogger.info("Server", "Auto-connected for ${settings.operatingMode.displayName}")
-            ServerSettingsSync.start(this)
-        } else {
-            AppLogger.error("Server", "Auto-connect failed: ${ServerConnectionManager.lastError}")
+        // connect() does blocking network IO; callers run on the main thread.
+        io.execute {
+            val connected = ServerConnectionManager.connect(applicationContext, settings)
+            if (connected) {
+                AppLogger.info("Server", "Auto-connected for ${settings.operatingMode.displayName}")
+            } else {
+                AppLogger.error("Server", "Auto-connect failed: ${ServerConnectionManager.lastError}")
+            }
         }
     }
 

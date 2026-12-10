@@ -1,0 +1,33 @@
+---
+description: After any Dogan server change (dogan-api/, dogan-cv/, dogan-webui/), update the Dogan containers on Irancell T3 (t3-new) before finishing — build locally, load, retag, force-recreate. Skip docs/Android-only changes.
+alwaysApply: true
+---
+
+# Dogan T3 containers update after change (required)
+
+After any task that changes Dogan server code/build (`dogan-api/`, `dogan-cv/`, `dogan-webui/`), update the Dogan-owned containers on Irancell T3 before you finish. Skip docs-only and `dogan-android/`-only changes (Android has its own APK-export rule). If the user explicitly says local-only / don't deploy, skip it and say so.
+
+## Which containers are Dogan's (only these)
+
+T3 host `t3-new` (`2.144.27.124`), live compose `/cloud-admin/docker/dogan/docker-compose.yml`, services `cv`, `api`, `webui` (repo `container_name`s: `dogan-cv`, `dogan-api`, `dogan-webui`). Never touch other T3 containers/services (HAProxy, SoftEther, Mullvad, strongSwan, …) for a Dogan deploy. If a task changes Dogan's MediaMTX/TURN config, follow `.cursor/rules/learned/dogan-mediamtx-443-turn-subdomains.mdc` separately.
+
+## Connect (irancell-ubuntu-t3 order)
+
+SSH MCP → shell SSH :443 → shell SSH :22 (`cloud-admin@2.144.27.124`, key `~/.ssh/id_ed25519_cloud-admin_2-144-27-124`). :80 is not SSH. No HAProxy reload is needed for a Dogan deploy; if one becomes necessary, ask first and restart it over :22.
+
+## Steps
+
+1. Commit the change and note the short SHA. Confirm live state first: `docker ps` plus the current image tags in the live compose — the T3 compose is the source of truth, not repo compose defaults (`:latest`).
+2. Build locally only — the VM has ≈3.8 GiB RAM, never build on T3: `docker build -t dogan-<svc>:<sha> dogan-<svc>` for each changed service (`dogan-cv`, `dogan-api`, `dogan-webui`).
+3. `docker save` the new image(s) to a tar, `scp -P 443` to `cloud-admin@2.144.27.124:/tmp/`, then `docker load` on T3 and delete the tar.
+4. Back up the live compose, `sed` the changed service's old SHA tag to the new SHA (images carry literal short-SHA tags), then `docker compose up -d --force-recreate <svc>…`. Never `-v` — `dogan-api-vol` / `dogan-webui-vol` hold data.
+5. Verify from outside: containers up on the new tag (`docker ps`), `https://dogan.xaigrok.ir` loads, the API responds (e.g. `GET https://dogan-api.xaigrok.ir/dogan/api/v1/images`), and spot-check the behavior you changed.
+6. Report which T3 services were updated and on what SHA in the completion summary.
+
+Full proven command sequence: `~/.cursor/rules/learned/dogan/dogan-t3-deploy-images.mdc`.
+
+## Gotchas
+
+- Service names are `cv` / `api` / `webui`, not container names — `docker compose up dogan-api` fails with "no such service".
+- WebUI runtime config lives in `dogan-webui-vol` / compose env; an image rebuild does not reset `app-config.json` (apiBaseUrl stays `https://dogan-api.xaigrok.ir/dogan/api/v1`).
+- T3 disk is tight: delete the tar right after `docker load`.

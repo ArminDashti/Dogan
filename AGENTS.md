@@ -159,4 +159,4 @@ After any change, always:
 
 - Local Docker is three containers: `dogan-api`, `dogan-cv`, and `dogan-webui`. `dogan-cv` processes images.
 - Production Dogan WebUI is `https://dogan.xaigrok.ir/` (Irancell T3).
-- On this PC, Gradle 9.3.1 builds require JDK 17 plus `ANDROID_HOME` and `ANDROID_SDK_ROOT`; `local.properties` alone did not resolve the SDK in this shell. Verified with `JAVA_HOME=C:\Program Files\Microsoft\jdk-17.0.21.21-hotspot`, `ANDROID_HOME=C:\Users\armin\AppData\Local\Android\Sdk`, and `ANDROID_SDK_ROOT=%ANDROID_HOME%`.
+- On this PC, Gradle 9.3.1 builds require JDK 17+ plus `ANDROID_HOME` and `ANDROID_SDK_ROOT`; `local.properties` alone did not resolve the SDK in this shell. The old `C:\Program Files\Microsoft\jdk-17.0.21.21-hotspot` path no longer exists (the shell's preset `JAVA_HOME` points at it and Gradle aborts with "JAVA_HOME is set to an invalid directory"); verified 2026-12-10 with `JAVA_HOME=C:\Program Files\Java\jdk-23`, `ANDROID_HOME=C:\Users\armin\AppData\Local\Android\Sdk`, and `ANDROID_SDK_ROOT=%ANDROID_HOME%` (compile, unit tests, and APK export all pass).

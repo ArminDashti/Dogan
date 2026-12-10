@@ -57,7 +57,7 @@ func (handler *AuthHandler) Authenticate(context *gin.Context) {
 		return
 	}
 
-	handler.authenticateAdmin(context, request.Username, request.Password, request.DeviceID)
+	handler.authenticateAdmin(context, request.Username, request.Password, request.DeviceID, request.DeviceName)
 }
 
 func (handler *AuthHandler) authenticateDevice(context *gin.Context, apiKey string) {
@@ -73,7 +73,7 @@ func (handler *AuthHandler) authenticateDevice(context *gin.Context, apiKey stri
 	})
 }
 
-func (handler *AuthHandler) authenticateAdmin(context *gin.Context, username, password, deviceID string) {
+func (handler *AuthHandler) authenticateAdmin(context *gin.Context, username, password, deviceID string, deviceName string) {
 	clientIP := context.ClientIP()
 	browserInfo := context.GetHeader("User-Agent")
 	subject := ""
@@ -101,7 +101,7 @@ func (handler *AuthHandler) authenticateAdmin(context *gin.Context, username, pa
 	}
 
 	if subject == auth.DeviceUsername && strings.TrimSpace(deviceID) != "" {
-		if err := handler.deviceStore.EnsureDevice(deviceID); err != nil {
+		if err := handler.deviceStore.EnsureDevice(deviceID, deviceName); err != nil {
 			context.JSON(http.StatusInternalServerError, models.ErrorResponse{Error: "failed to register device"})
 			return
 		}

@@ -4,6 +4,7 @@ import android.util.Base64
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
 import okhttp3.OkHttpClient
+import okhttp3.Protocol
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.asRequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -22,6 +23,7 @@ import java.util.concurrent.TimeUnit
 class DoganApiClient(
     private val httpClient: OkHttpClient = createHttpClient(),
     private val deviceId: String,
+    private val deviceName: String = "",
 ) {
     @Volatile private var lastSslWarning: String? = null
 
@@ -87,9 +89,10 @@ class DoganApiClient(
         val detail = response.body?.take(200)?.ifBlank { null } ?: "HTTP failure"
         val rearB = payload.optString("rear_camera_frame_base64").length
         val frontB = payload.optString("front_camera_frame_base64").length
+        val bodyB = payload.toString().length
         AppLogger.warn(
             "Telemetry",
-            "Upload failed for device $deviceId: ${response.result} — $detail (body≈${payload.length()}b frames rear=${rearB} front=${frontB})",
+            "Upload failed for device $deviceId: ${response.result} — $detail (body≈${bodyB}b frames rear=${rearB} front=${frontB})",
         )
         return false
     }
@@ -97,8 +100,9 @@ class DoganApiClient(
     /** Ensures a row exists in the fleet `devices` table (`POST /api/v1/devices/register`). */
     fun registerDevice(baseUrl: String): Boolean {
         if (!ensureAuthenticated(baseUrl)) return false
-        val payload = JSONObject().put("device_id", deviceId).toString()
-        return postAuthenticated(baseUrl, "/api/v1/devices/register", payload) == PostResult.Success
+        val payload = JSONObject().put("device_id", deviceId)
+        if (deviceName.isNotBlank()) payload.put("device_name", deviceName)
+        return postAuthenticated(baseUrl, "/api/v1/devices/register", payload.toString()) == PostResult.Success
     }
 
     fun fetchSoundsManifest(baseUrl: String): JSONArray? {
@@ -145,10 +149,16 @@ class DoganApiClient(
         }
     }
 
-    fun fetchPendingActions(baseUrl: String): JSONArray? {
+    /**
+     * Fetches pending server asks. With [waitSec] > 0 the server holds the
+     * request open (long-poll) until an ask arrives or the wait elapses —
+     * the phone sends data/images only in response to these asks.
+     */
+    fun fetchPendingActions(baseUrl: String, waitSec: Int = 0): JSONArray? {
         if (!ensureAuthenticated(baseUrl)) return null
         // Server expects device-id and returns {"actions":[...]}.
-        return getAuthenticatedJson(baseUrl, "/api/v1/actions/pending?device-id=$deviceId")
+        val wait = if (waitSec > 0) "&wait_sec=$waitSec" else ""
+        return getAuthenticatedJson(baseUrl, "/api/v1/actions/pending?device-id=$deviceId$wait")
     }
 
     /** Mark a pending phone action as finished (`PUT /api/v1/actions/:id/ack`). */
@@ -287,10 +297,11 @@ class DoganApiClient(
             .put("username", username)
             .put("password", password)
             .put("device_id", deviceId)
-            .toString()
+        if (deviceName.isNotBlank()) payload.put("device_name", deviceName)
+        val body = payload.toString()
         val request = Request.Builder()
             .url("$baseUrl/api/v1/auth")
-            .post(payload.toRequestBody(JSON_MEDIA_TYPE))
+            .post(body.toRequestBody(JSON_MEDIA_TYPE))
             .build()
         return try {
             httpClient.newCall(request).execute().use { response ->
@@ -333,20 +344,39 @@ class DoganApiClient(
             .header("Authorization", "Bearer $token")
             .post(body.toRequestBody(JSON_MEDIA_TYPE))
             .build()
-        return try {
-            httpClient.newCall(request).execute().use { response ->
-                val responseBody = response.body?.string()
-                val result = when {
-                    response.isSuccessful -> PostResult.Success
-                    response.code == 401 -> PostResult.Unauthorized
-                    else -> PostResult.Failed
+        // Retry once on transport failure (e.g. connection reset mid-upload) on a fresh
+        // connection: pooled connections sometimes hang until read timeout on this path.
+        var lastFailure: Exception? = null
+        for (attempt in 0..1) {
+            try {
+                return httpClient.newCall(request).execute().use { response ->
+                    val responseBody = response.body?.string()
+                    val result = when {
+                        response.isSuccessful -> PostResult.Success
+                        response.code == 401 -> PostResult.Unauthorized
+                        else -> PostResult.Failed
+                    }
+                    PostResponse(result, responseBody)
                 }
-                PostResponse(result, responseBody)
+            } catch (e: Exception) {
+                lastFailure = e
+                logSslWarningIfNeeded(e)
+                if (attempt == 0) {
+                    AppLogger.warn("Telemetry", "POST $path transport failed (${e.message}); retrying on fresh connection")
+                    httpClient.connectionPool.evictAll()
+                    try {
+                        Thread.sleep(POST_RETRY_DELAY_MS)
+                    } catch (_: InterruptedException) {
+                        Thread.currentThread().interrupt()
+                        break
+                    }
+                }
             }
-        } catch (e: Exception) {
-            logSslWarningIfNeeded(e)
-            PostResponse(PostResult.Failed, null)
         }
+        lastFailure?.let {
+            AppLogger.warn("Telemetry", "POST $path failed after retry: ${it.message}")
+        }
+        return PostResponse(PostResult.Failed, null)
     }
 
     private fun executePut(baseUrl: String, path: String, body: String, token: String?): PostResult {
@@ -422,12 +452,15 @@ class DoganApiClient(
     companion object {
         private val JSON_MEDIA_TYPE = "application/json".toMediaType()
         private const val TOKEN_REFRESH_LEAD_MS = 5 * 60 * 1000L
+        private const val POST_RETRY_DELAY_MS = 1_000L
 
         private fun createHttpClient(): OkHttpClient {
             return OkHttpClient.Builder()
-                .connectTimeout(30, TimeUnit.SECONDS)
-                .readTimeout(60, TimeUnit.SECONDS)
-                .writeTimeout(60, TimeUnit.SECONDS)
+                // HTTP/1.1 only: h2 stream resets were dropping large telemetry POSTs on the production path.
+                .protocols(listOf(Protocol.HTTP_1_1))
+                .connectTimeout(15, TimeUnit.SECONDS)
+                .readTimeout(30, TimeUnit.SECONDS)
+                .writeTimeout(30, TimeUnit.SECONDS)
                 .sslSocketFactory(
                     SslWarningTrustManager.createSocketFactory(),
                     object : javax.net.ssl.X509TrustManager {

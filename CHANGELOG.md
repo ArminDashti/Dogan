@@ -1,5 +1,72 @@
 # Changelog
 
+## 4.1.0 / API 3.2.0 / WebUI 1.1.0
+
+### Changed
+- **Server-driven sends (architecture):** The phone no longer sends telemetry or
+  images on Android-side intervals. All interval settings are removed from the
+  Android app (telemetry/upload/settings-sync/screen-on and per-sensor fields,
+  DataStore keys, server sync, and the Settings "Intervals" section), and the
+  dead interval plumbing is removed from the WebUI Settings page and the API
+  web-settings payload. Instead `CaptureService` long-polls
+  `GET /api/v1/actions/pending?wait_sec=20`: a `capture` ask sends
+  image+telemetry, a `telemetry` ask sends data only, and asks are acked only
+  after a successful upload. Android `4.1.0` (versionCode 21); API `3.2.0`;
+  WebUI `1.1.0`. Supersedes the 4.0.4 upload-wake design.
+
+### Added
+- **Gallery delete / flush:** `DELETE /images/:id` removes one capture (row,
+  JPEG, and generated thumbnail); `DELETE /images` flushes the whole gallery
+  at once and returns `{"deleted": n}`. The WebUI Gallery page gains a
+  "Flush all" button in the header and a Delete action in the image lightbox,
+  both confirmed before anything is removed. API `3.2.0`; WebUI `1.1.0`;
+  Android unchanged.
+
+## 1.0.2
+
+### Fixed
+- **Metrics blank when the Settings default device has no readings:** Prod's
+  `default_device_id` pointed at a diag/test device (`pc-diag`) that never sent
+  telemetry, so the Metrics page — which has no device picker — only showed
+  "no metrics found for device" even though the real phone had data. The page
+  now falls back to the most recently active device that has metrics and makes
+  it the selected device (healing the saved default). WebUI `1.0.2`; API and
+  Android unchanged.
+
+## 4.0.4
+
+### Fixed
+- **Android inline-frame upload:** Telemetry rows carrying camera frames no longer
+  wait for the next upload-interval tick. Enqueueing a row (or reconnecting the
+  server) now wakes the upload loop immediately, the uploader drains the whole
+  queued backlog in one pass instead of 10 rows per interval, and a failed batch
+  backs off 5s instead of retrying every queued row. Frames queued behind a
+  disconnection flush as soon as the connection is back. Android `4.0.4`
+  (versionCode 20); API and WebUI unchanged.
+
+## 5.0.1
+
+### Fixed
+- **Gallery broken images:** Some captures (e.g. ids 842–846 on prod) were
+  stored as zero-filled files: rear/front frames of one telemetry post share a
+  captured-at timestamp, and frame filenames only had second precision, so
+  same-second writes overwrote one file — and no JPEG validation meant a
+  garbage write was kept, listed in the gallery, and served as `image/jpeg`.
+  The API and dogan-cv now reject non-JPEG payloads at ingest, filenames are
+  unique per write, `GET /images` skips already-corrupt stored files, and the
+  WebUI rejects non-image blob responses instead of rendering broken tiles.
+  API `3.1.1`, WebUI `1.0.1`; Android unchanged.
+
+## 4.0.3
+
+### Fixed
+- **Android telemetry upload:** Force HTTP/1.1 in `DoganApiClient` (h2 stream resets
+  were dropping large telemetry POSTs), cut connect/read/write timeouts to 15s/30s/30s,
+  retry a failed POST once on a fresh connection after a transport error, and raise the
+  `CaptureService` watchdog grace from 30s to 90s so slow uploads no longer spawn
+  duplicate telemetry loops. Upload-failure logs now report the real body size.
+  Android `4.0.3` (versionCode 19); API and WebUI unchanged.
+
 ## 5.0.0
 
 ### Removed (breaking)

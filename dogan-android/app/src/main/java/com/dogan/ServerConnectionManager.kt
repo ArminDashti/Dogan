@@ -35,7 +35,10 @@ object ServerConnectionManager {
         }
 
         val deviceId = DeviceIdentity.resolveDeviceId(context)
-        val client = DoganApiClient(deviceId = deviceId)
+        val client = DoganApiClient(
+            deviceId = deviceId,
+            deviceName = DeviceIdentity.resolveDeviceName(context),
+        )
         val probe = client.connectWithApi(settings.serverBaseUrl)
 
         if (!probe.apiOk) {
@@ -53,7 +56,6 @@ object ServerConnectionManager {
 
         _status.value = ConnectionStatus.CONNECTED
         AppLogger.info("Server", "API connected")
-        ServerSettingsSync.start(context)
         refreshPing(context, settings)
         client.consumeSslWarning()?.let { warning ->
             AppLogger.warn("SSL", warning)
@@ -62,7 +64,6 @@ object ServerConnectionManager {
     }
 
     fun disconnect() {
-        ServerSettingsSync.stop()
         _status.value = ConnectionStatus.DISCONNECTED
         lastError = null
         SessionCredentials.clearToken()
@@ -81,7 +82,10 @@ object ServerConnectionManager {
                 return@Thread
             }
             SessionCredentials.updateFrom(settings)
-            val client = DoganApiClient(deviceId = DeviceIdentity.resolveDeviceId(context))
+            val client = DoganApiClient(
+                deviceId = DeviceIdentity.resolveDeviceId(context),
+                deviceName = DeviceIdentity.resolveDeviceName(context),
+            )
             val health = client.pingHealthWithLatency(settings.serverBaseUrl)
             if (health?.success == true) {
                 PingLatencyCache.update(health.latencyMs)

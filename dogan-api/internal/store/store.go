@@ -20,6 +20,12 @@ type FrameStore interface {
 	ListFrames(limit int) ([]models.FrameRecord, error)
 	ListFramesSince(from time.Time, limit int) ([]models.FrameRecord, error)
 	GetFrameByID(imageID int64) (models.FrameRecord, error)
+	// DeleteFrame removes one stored image row and returns its file path so
+	// the caller can unlink the JPEG (and its thumbnail).
+	DeleteFrame(imageID int64) (string, error)
+	// DeleteAllFrames removes every stored image row and returns all file
+	// paths (the "flush gallery" operation).
+	DeleteAllFrames() ([]string, error)
 }
 
 type MetricsStore interface {
@@ -49,7 +55,7 @@ type DeviceStore interface {
 	ListDevices() ([]models.DeviceListItem, error)
 	GetDeviceName(deviceID string) (string, error)
 	DeleteDevice(deviceID string) error
-	EnsureDevice(deviceID string) error
+	EnsureDevice(deviceID string, deviceName string) error
 }
 
 type DiagnosticAudioStore interface {
