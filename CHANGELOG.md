@@ -1,5 +1,14 @@
 # Changelog
 
+## WebUI 1.2.0
+
+### Added
+- **Gallery multi-select delete:** tick the corner checkbox on any captures
+  (selection survives paging) and choose "Delete selected (n)" in the header.
+  Selected images are deleted one by one via `DELETE /images/:id`; a partial
+  failure keeps the failed ids selected and reports how many were deleted.
+  WebUI `1.2.0`; API and Android unchanged.
+
 ## WebUI 1.1.1
 
 ### Fixed
