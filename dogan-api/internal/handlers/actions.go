@@ -11,6 +11,12 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+const (
+	// Long-poll hold for GET /actions/pending?wait_sec=N (clamped to this max).
+	maxPendingWaitSec   = 25
+	pendingPollInterval = 200 * time.Millisecond
+)
+
 type ActionsHandler struct {
 	actionStore store.ActionStore
 }
@@ -53,13 +59,37 @@ func (handler *ActionsHandler) GetPendingActions(context *gin.Context) {
 		return
 	}
 
-	actions, err := handler.actionStore.GetPendingActions(deviceID)
-	if err != nil {
-		context.JSON(http.StatusInternalServerError, models.ErrorResponse{Error: "failed to retrieve pending actions"})
-		return
+	// Long-poll: ?wait_sec=N holds the request until an ask arrives or N
+	// seconds elapse (clamped), so the phone need not poll on a timer.
+	waitSec := 0
+	if raw := context.Query("wait_sec"); raw != "" {
+		if parsed, err := strconv.Atoi(raw); err == nil {
+			waitSec = parsed
+		}
+	}
+	if waitSec < 0 {
+		waitSec = 0
+	}
+	if waitSec > maxPendingWaitSec {
+		waitSec = maxPendingWaitSec
 	}
 
-	context.JSON(http.StatusOK, gin.H{"actions": actions})
+	deadline := time.Now().Add(time.Duration(waitSec) * time.Second)
+	for {
+		actions, err := handler.actionStore.GetPendingActions(deviceID)
+		if err != nil {
+			context.JSON(http.StatusInternalServerError, models.ErrorResponse{Error: "failed to retrieve pending actions"})
+			return
+		}
+		if actions == nil {
+			actions = []models.PhoneActionRecord{}
+		}
+		if len(actions) > 0 || waitSec == 0 || !time.Now().Before(deadline) {
+			context.JSON(http.StatusOK, gin.H{"actions": actions})
+			return
+		}
+		time.Sleep(pendingPollInterval)
+	}
 }
 
 func (handler *ActionsHandler) AcknowledgeAction(context *gin.Context) {

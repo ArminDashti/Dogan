@@ -415,62 +415,9 @@ private fun GeneralSection(
         SectionLabel("Runtime")
         Spacer(Modifier.height(8.dp))
         Text(
-            text = "Monitoring runs in a foreground service while Copilot or Watchman is armed. Selecting OFF stops it.",
+            text = "Monitoring runs in a foreground service while Copilot or Watchman is armed. The phone sends telemetry and images only when the server requests them. Selecting OFF stops it.",
             style = MaterialTheme.typography.bodySmall,
             color = DoganColors.Muted,
-        )
-    }
-
-    Spacer(Modifier.height(18.dp))
-    SectionLabel("Intervals", Modifier.padding(bottom = 8.dp))
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        DebouncedNumberField(
-            label = "Send telemetry every",
-            value = settings.telemetryIntervalSec,
-            suffix = "sec",
-            onCommit = { value ->
-                val normalized = SettingsStore.normalizeTelemetryIntervalSec(value)
-                onSave(
-                    { it.copy(telemetryIntervalSec = normalized) },
-                    mapOf("telemetry_interval_sec" to normalized),
-                )
-            },
-        )
-        DebouncedNumberField(
-            label = "Upload pending telemetry every",
-            value = settings.uploadIntervalSec,
-            suffix = "sec",
-            onCommit = { value ->
-                val normalized = SettingsStore.normalizeUploadIntervalSec(value)
-                onSave(
-                    { it.copy(uploadIntervalSec = normalized) },
-                    mapOf("upload_interval_sec" to normalized),
-                )
-            },
-        )
-        DebouncedNumberField(
-            label = "Settings sync interval",
-            value = settings.settingsSyncIntervalSec,
-            suffix = "sec",
-            onCommit = { value ->
-                val normalized = SettingsStore.normalizeSettingsSyncIntervalSec(value)
-                onSave(
-                    { it.copy(settingsSyncIntervalSec = normalized) },
-                    mapOf("settings_sync_interval_sec" to normalized),
-                )
-            },
-        )
-        DebouncedNumberField(
-            label = "Keep-alive wake every (0 = off)",
-            value = settings.screenOnIntervalMin,
-            suffix = "min",
-            onCommit = { value ->
-                val normalized = SettingsStore.normalizeScreenOnIntervalMin(value)
-                onSave(
-                    { it.copy(screenOnIntervalMin = normalized) },
-                    mapOf("screen_on_interval_min" to normalized),
-                )
-            },
         )
     }
 

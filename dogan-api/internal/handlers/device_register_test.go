@@ -12,14 +12,16 @@ import (
 )
 
 type stubDeviceStore struct {
-	ensureDeviceID string
+	ensureDeviceID   string
+	ensureDeviceName string
 }
 
 func (store *stubDeviceStore) ListDevices() ([]models.DeviceListItem, error) { return nil, nil }
 func (store *stubDeviceStore) GetDeviceName(string) (string, error)          { return "", nil }
 func (store *stubDeviceStore) DeleteDevice(string) error                     { return nil }
-func (store *stubDeviceStore) EnsureDevice(deviceID string) error {
+func (store *stubDeviceStore) EnsureDevice(deviceID string, deviceName string) error {
 	store.ensureDeviceID = deviceID
+	store.ensureDeviceName = deviceName
 	return nil
 }
 
@@ -30,7 +32,7 @@ func TestDeviceRegisterHandler_Register(t *testing.T) {
 	engine := gin.New()
 	engine.POST("/devices/register", handler.Register)
 
-	body, err := json.Marshal(models.DeviceRegisterRequest{DeviceID: "59402a501c1022d0"})
+	body, err := json.Marshal(models.DeviceRegisterRequest{DeviceID: "59402a501c1022d0", DeviceName: "Galaxy A54"})
 	if err != nil {
 		t.Fatalf("marshal: %v", err)
 	}
@@ -44,5 +46,8 @@ func TestDeviceRegisterHandler_Register(t *testing.T) {
 	}
 	if store.ensureDeviceID != "59402a501c1022d0" {
 		t.Fatalf("EnsureDevice id = %q", store.ensureDeviceID)
+	}
+	if store.ensureDeviceName != "Galaxy A54" {
+		t.Fatalf("EnsureDevice name = %q, want phone name", store.ensureDeviceName)
 	}
 }

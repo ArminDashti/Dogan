@@ -24,7 +24,7 @@ func (handler *DeviceRegisterHandler) Register(context *gin.Context) {
 		return
 	}
 
-	if err := handler.deviceStore.EnsureDevice(request.DeviceID); err != nil {
+	if err := handler.deviceStore.EnsureDevice(request.DeviceID, request.DeviceName); err != nil {
 		context.JSON(http.StatusInternalServerError, models.ErrorResponse{Error: "failed to register device"})
 		return
 	}

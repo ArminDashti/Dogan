@@ -48,8 +48,10 @@ func (handler *EndpointsHandler) ListEndpoints(context *gin.Context) {
 		{Method: http.MethodPost, Path: apiBasePath + "/devices/:id/capture", Description: "Queue capture and return latest frame", Auth: true},
 		{Method: http.MethodGet, Path: apiBasePath + "/devices/:id/last-image", Description: "Latest stored frame metadata for a device", Auth: true},
 		{Method: http.MethodGet, Path: apiBasePath + "/images", Description: "List gallery images", Auth: true},
+		{Method: http.MethodDelete, Path: apiBasePath + "/images", Description: "Flush gallery: delete all stored images", Auth: true},
 		{Method: http.MethodGet, Path: apiBasePath + "/images/:id/thumbnail", Description: "Gallery image thumbnail", Auth: true},
 		{Method: http.MethodGet, Path: apiBasePath + "/images/:id", Description: "Download gallery image by id", Auth: true},
+		{Method: http.MethodDelete, Path: apiBasePath + "/images/:id", Description: "Delete one gallery image", Auth: true},
 	}
 
 	context.JSON(http.StatusOK, gin.H{"endpoints": endpoints})

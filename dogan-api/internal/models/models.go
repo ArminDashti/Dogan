@@ -3,14 +3,16 @@ package models
 import "time"
 
 type AuthRequest struct {
-	Username string `json:"username"`
-	Password string `json:"password"`
-	APIKey   string `json:"api_key"`
-	DeviceID string `json:"device_id"`
+	Username   string `json:"username"`
+	Password   string `json:"password"`
+	APIKey     string `json:"api_key"`
+	DeviceID   string `json:"device_id"`
+	DeviceName string `json:"device_name,omitempty"`
 }
 
 type DeviceRegisterRequest struct {
-	DeviceID string `json:"device_id" binding:"required"`
+	DeviceID   string `json:"device_id" binding:"required"`
+	DeviceName string `json:"device_name,omitempty"`
 }
 
 type AuthResponse struct {
@@ -53,6 +55,7 @@ type FrameRecord struct {
 
 type DeviceMetricsPayload struct {
 	DeviceID       string    `json:"device_id" binding:"required"`
+	DeviceName     string    `json:"device_name,omitempty"`
 	BatteryLevel   *float64  `json:"battery_level_percent,omitempty"`
 	SignalStrength *int      `json:"signal_strength_dbm,omitempty"`
 	Sim1SignalDbm  *int      `json:"sim1_signal_dbm,omitempty"`
@@ -66,6 +69,9 @@ type DeviceMetricsPayload struct {
 
 type DeviceMetricsRecord struct {
 	DeviceID         string    `json:"device_id"`
+	// DeviceName is the phone's human-readable name; SaveMetrics stores it on
+	// the devices row (never written to android_telemetry).
+	DeviceName       string    `json:"device_name,omitempty"`
 	BatteryLevel     *float64  `json:"battery_level_percent,omitempty"`
 	SignalStrength   *int      `json:"signal_strength_dbm,omitempty"`
 	Sim1SignalDbm    *int      `json:"sim1_signal_dbm,omitempty"`
@@ -95,6 +101,7 @@ type GPSLocation struct {
 // TelemetryPayload is the Android unified telemetry body (POST /telemetry).
 type TelemetryPayload struct {
 	DeviceID                 string       `json:"device_id" binding:"required"`
+	DeviceName               string       `json:"device_name,omitempty"`
 	RecordedAt               time.Time    `json:"recorded_at"`
 	GPSLocation              *GPSLocation `json:"gps_location"`
 	GPSSignalQuality         string       `json:"gps_signal_quality"`
@@ -178,6 +185,17 @@ type GalleryImage struct {
 	DeviceID     string    `json:"device_id,omitempty"`
 }
 
+// GalleryImagesPage is the paginated ListImages response (only returned when
+// the caller passes page/pageSize; without them the handler still returns a
+// plain []GalleryImage for older clients).
+type GalleryImagesPage struct {
+	Images     []GalleryImage `json:"images"`
+	Total      int            `json:"total"`
+	Page       int            `json:"page"`
+	PageSize   int            `json:"page_size"`
+	TotalPages int            `json:"total_pages"`
+}
+
 type SoundManifestEntry struct {
 	ID        string `json:"id"`
 	URL       string `json:"url"`
@@ -197,37 +215,17 @@ type DiagnosticAudioMetadata struct {
 }
 
 type WebSettingsPayload struct {
-	NotificationsEnabled   *bool    `json:"notifications_enabled"`
-	TemperatureUnit        *string  `json:"temperature_unit"`
-	NoiseAlertThresholdDb  *float64 `json:"noise_alert_threshold_db"`
-	DefaultDeviceID        *string  `json:"default_device_id"`
-	GpsIntervalSec         *int     `json:"gps_interval_sec"`
-	BatteryIntervalSec     *int     `json:"battery_interval_sec"`
-	TemperatureIntervalSec *int     `json:"temperature_interval_sec"`
-	NoiseIntervalSec       *int     `json:"noise_interval_sec"`
-	JoltIntervalSec        *int     `json:"jolt_interval_sec"`
-	NetworkTypeIntervalSec *int     `json:"network_type_interval_sec"`
-	Sim1SignalIntervalSec  *int     `json:"sim1_signal_interval_sec"`
-	Sim2SignalIntervalSec  *int     `json:"sim2_signal_interval_sec"`
-	LatencyIntervalSec     *int     `json:"latency_interval_sec"`
-	ImageIntervalSec       *int     `json:"image_interval_sec"`
+	NotificationsEnabled  *bool    `json:"notifications_enabled"`
+	TemperatureUnit       *string  `json:"temperature_unit"`
+	NoiseAlertThresholdDb *float64 `json:"noise_alert_threshold_db"`
+	DefaultDeviceID       *string  `json:"default_device_id"`
 }
 
 type WebSettingsResponse struct {
-	NotificationsEnabled   bool    `json:"notifications_enabled"`
-	TemperatureUnit        string  `json:"temperature_unit"`
-	NoiseAlertThresholdDb  float64 `json:"noise_alert_threshold_db"`
-	DefaultDeviceID        string  `json:"default_device_id,omitempty"`
-	GpsIntervalSec         int     `json:"gps_interval_sec"`
-	BatteryIntervalSec     int     `json:"battery_interval_sec"`
-	TemperatureIntervalSec int     `json:"temperature_interval_sec"`
-	NoiseIntervalSec       int     `json:"noise_interval_sec"`
-	JoltIntervalSec        int     `json:"jolt_interval_sec"`
-	NetworkTypeIntervalSec int     `json:"network_type_interval_sec"`
-	Sim1SignalIntervalSec  int     `json:"sim1_signal_interval_sec"`
-	Sim2SignalIntervalSec  int     `json:"sim2_signal_interval_sec"`
-	LatencyIntervalSec     int     `json:"latency_interval_sec"`
-	ImageIntervalSec       int     `json:"image_interval_sec"`
+	NotificationsEnabled  bool    `json:"notifications_enabled"`
+	TemperatureUnit       string  `json:"temperature_unit"`
+	NoiseAlertThresholdDb float64 `json:"noise_alert_threshold_db"`
+	DefaultDeviceID       string  `json:"default_device_id,omitempty"`
 }
 
 type PhoneActionPayload struct {

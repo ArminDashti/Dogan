@@ -27,6 +27,7 @@ func (handler *DeviceMetricsHandler) SubmitMetrics(context *gin.Context) {
 
 	record := models.DeviceMetricsRecord{
 		DeviceID:       payload.DeviceID,
+		DeviceName:     payload.DeviceName,
 		BatteryLevel:   payload.BatteryLevel,
 		SignalStrength: payload.SignalStrength,
 		Sim1SignalDbm:  payload.Sim1SignalDbm,

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"os"
 	"strconv"
 	"time"
 
@@ -156,7 +157,18 @@ func (handler *DevicesWebHandler) CaptureDeviceFrame(context *gin.Context) {
 	})
 }
 
+const (
+	defaultGalleryPageSize = 24
+	maxGalleryPageSize     = 100
+)
+
 func (handler *DevicesWebHandler) ListImages(context *gin.Context) {
+	page, pageSize, paginated, ok := galleryPagination(context)
+	if !ok {
+		context.JSON(http.StatusBadRequest, models.ErrorResponse{Error: "invalid pagination parameters"})
+		return
+	}
+
 	frames, err := handler.frameStore.ListFramesSince(store.TehranStartOfDay(time.Now()), 500)
 	if err != nil {
 		context.JSON(http.StatusInternalServerError, models.ErrorResponse{Error: "failed to list images"})
@@ -164,6 +176,7 @@ func (handler *DevicesWebHandler) ListImages(context *gin.Context) {
 	}
 
 	baseURL := publicAPIBase(context)
+	captions := make(map[string]string)
 	images := make([]models.GalleryImage, 0, len(frames))
 	for _, frame := range frames {
 		if !store.IsValidJPEGFile(frame.Path) {
@@ -171,19 +184,85 @@ func (handler *DevicesWebHandler) ListImages(context *gin.Context) {
 			// serving them renders broken tiles, so omit them from the gallery.
 			continue
 		}
+		caption, ok := captions[frame.DeviceID]
+		if !ok {
+			caption = handler.deviceCaption(frame.DeviceID)
+			captions[frame.DeviceID] = caption
+		}
 		imageURL := fmt.Sprintf("%s/images/%d", baseURL, frame.ID)
 		thumbURL := fmt.Sprintf("%s/images/%d/thumbnail", baseURL, frame.ID)
 		images = append(images, models.GalleryImage{
 			ID:           strconv.FormatInt(frame.ID, 10),
 			URL:          imageURL,
 			ThumbnailURL: thumbURL,
-			Caption:      frame.DeviceID,
+			Caption:      caption,
 			CapturedAt:   frame.CapturedAt,
 			DeviceID:     frame.DeviceID,
 		})
 	}
 
-	context.JSON(http.StatusOK, images)
+	if !paginated {
+		context.JSON(http.StatusOK, images)
+		return
+	}
+
+	// shortcut: paging slices the already-capped today's window (max 500 rows)
+	// in memory so invalid-JPEG filtering stays consistent with totals; move
+	// to SQL LIMIT/OFFSET + COUNT when that window grows past 500.
+	total := len(images)
+	totalPages := 0
+	if total > 0 {
+		totalPages = (total + pageSize - 1) / pageSize
+	}
+
+	pageImages := make([]models.GalleryImage, 0, pageSize)
+	if total > 0 && page <= totalPages {
+		start := (page - 1) * pageSize
+		end := start + pageSize
+		if end > total {
+			end = total
+		}
+		pageImages = append(pageImages, images[start:end]...)
+	}
+
+	context.JSON(http.StatusOK, models.GalleryImagesPage{
+		Images:     pageImages,
+		Total:      total,
+		Page:       page,
+		PageSize:   pageSize,
+		TotalPages: totalPages,
+	})
+}
+
+// galleryPagination parses ?page / ?pageSize. Neither present means the legacy
+// unpaginated array response; a present-but-invalid value is a 400.
+func galleryPagination(context *gin.Context) (page, pageSize int, paginated, ok bool) {
+	page, pageSize = 1, defaultGalleryPageSize
+
+	rawPage := context.Query("page")
+	rawPageSize := context.Query("pageSize")
+	if rawPage == "" && rawPageSize == "" {
+		return page, pageSize, false, true
+	}
+
+	if rawPage != "" {
+		parsed, err := strconv.Atoi(rawPage)
+		if err != nil || parsed < 1 {
+			return 0, 0, true, false
+		}
+		page = parsed
+	}
+	if rawPageSize != "" {
+		parsed, err := strconv.Atoi(rawPageSize)
+		if err != nil || parsed < 1 {
+			return 0, 0, true, false
+		}
+		pageSize = parsed
+	}
+	if pageSize > maxGalleryPageSize {
+		pageSize = maxGalleryPageSize
+	}
+	return page, pageSize, true, true
 }
 
 func (handler *DevicesWebHandler) GetImage(context *gin.Context) {
@@ -241,6 +320,48 @@ func (handler *DevicesWebHandler) GetImageThumbnail(context *gin.Context) {
 	context.File(thumbPath)
 }
 
+func (handler *DevicesWebHandler) DeleteImage(context *gin.Context) {
+	imageID, err := strconv.ParseInt(context.Param("id"), 10, 64)
+	if err != nil {
+		context.JSON(http.StatusBadRequest, models.ErrorResponse{Error: "invalid image id"})
+		return
+	}
+
+	framePath, err := handler.frameStore.DeleteFrame(imageID)
+	if err != nil {
+		if errors.Is(err, store.ErrFrameNotFound) {
+			context.JSON(http.StatusNotFound, models.ErrorResponse{Error: "image not found"})
+			return
+		}
+		context.JSON(http.StatusInternalServerError, models.ErrorResponse{Error: "failed to delete image"})
+		return
+	}
+
+	removeFrameFiles([]string{framePath})
+	context.Status(http.StatusNoContent)
+}
+
+// DeleteAllImages flushes the gallery: every stored image row and file goes.
+func (handler *DevicesWebHandler) DeleteAllImages(context *gin.Context) {
+	framePaths, err := handler.frameStore.DeleteAllFrames()
+	if err != nil {
+		context.JSON(http.StatusInternalServerError, models.ErrorResponse{Error: "failed to delete images"})
+		return
+	}
+
+	removeFrameFiles(framePaths)
+	context.JSON(http.StatusOK, gin.H{"deleted": len(framePaths)})
+}
+
+// removeFrameFiles unlinks stored JPEGs and their generated thumbnails.
+// Missing files are fine (already removed, or thumbnail never built).
+func removeFrameFiles(framePaths []string) {
+	for _, framePath := range framePaths {
+		_ = os.Remove(framePath)
+		_ = os.Remove(store.ThumbnailPath(framePath))
+	}
+}
+
 func (handler *DevicesWebHandler) GetDeviceLastImage(context *gin.Context) {
 	deviceID := context.Param("id")
 	if deviceID == "" {
@@ -263,10 +384,21 @@ func (handler *DevicesWebHandler) GetDeviceLastImage(context *gin.Context) {
 		ID:           strconv.FormatInt(frame.ID, 10),
 		URL:          fmt.Sprintf("%s/images/%d", baseURL, frame.ID),
 		ThumbnailURL: fmt.Sprintf("%s/images/%d/thumbnail", baseURL, frame.ID),
-		Caption:      frame.DeviceID,
+		Caption:      handler.deviceCaption(frame.DeviceID),
 		CapturedAt:   frame.CapturedAt,
 		DeviceID:     frame.DeviceID,
 	})
+}
+
+// deviceCaption returns the phone's human-readable name for gallery labels,
+// falling back to the raw id only when no name is stored yet.
+func (handler *DevicesWebHandler) deviceCaption(deviceID string) string {
+	if handler.deviceStore != nil {
+		if name, err := handler.deviceStore.GetDeviceName(deviceID); err == nil && name != "" {
+			return name
+		}
+	}
+	return deviceID
 }
 
 func toTelemetrySnapshot(metrics models.DeviceMetricsRecord) models.DeviceTelemetrySnapshot {

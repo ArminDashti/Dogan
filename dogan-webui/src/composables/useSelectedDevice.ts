@@ -79,7 +79,7 @@ export function useSelectedDevice() {
   const selectedDevice = computed(
     () => devices.value.find((device) => device.id === deviceId.value) ?? null,
   )
-  const deviceName = computed(() => selectedDevice.value?.name ?? deviceId.value)
+  const deviceName = computed(() => selectedDevice.value?.name || deviceId.value)
 
   return {
     devices,

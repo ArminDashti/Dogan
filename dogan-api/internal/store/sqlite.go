@@ -231,6 +231,10 @@ func (store *Store) SaveMetrics(metrics models.DeviceMetricsRecord) error {
 	if err != nil {
 		return err
 	}
+	if name := validDeviceName(metrics.DeviceName, metrics.DeviceID); name != "" {
+		// Best effort: a failed rename must not drop the telemetry itself.
+		_, _ = store.db.Exec(`UPDATE devices SET device_name = ? WHERE id = ?`, name, deviceRowID)
+	}
 
 	recordedAt := NormalizeRecordedAt(metrics.RecordedAt)
 	receivedAt := metrics.ReceivedAt
@@ -713,12 +717,57 @@ func (store *Store) GetFrameByID(imageID int64) (models.FrameRecord, error) {
 	return frame, nil
 }
 
+func (store *Store) DeleteFrame(imageID int64) (string, error) {
+	var framePath string
+	err := store.db.QueryRow(
+		`SELECT path FROM stored_images WHERE id = ?`, imageID,
+	).Scan(&framePath)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return "", ErrFrameNotFound
+		}
+		return "", fmt.Errorf("query frame path: %w", err)
+	}
+
+	if _, err := store.db.Exec(`DELETE FROM stored_images WHERE id = ?`, imageID); err != nil {
+		return "", fmt.Errorf("delete frame: %w", err)
+	}
+	return framePath, nil
+}
+
+func (store *Store) DeleteAllFrames() ([]string, error) {
+	rows, err := store.db.Query(`SELECT path FROM stored_images`)
+	if err != nil {
+		return nil, fmt.Errorf("query all frame paths: %w", err)
+	}
+	defer rows.Close()
+
+	framePaths := make([]string, 0)
+	for rows.Next() {
+		var framePath string
+		if err := rows.Scan(&framePath); err != nil {
+			return nil, fmt.Errorf("scan frame path: %w", err)
+		}
+		framePaths = append(framePaths, framePath)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate frame paths: %w", err)
+	}
+
+	if _, err := store.db.Exec(`DELETE FROM stored_images`); err != nil {
+		return nil, fmt.Errorf("delete all frames: %w", err)
+	}
+	return framePaths, nil
+}
+
 func (store *Store) GetDeviceName(deviceID string) (string, error) {
 	var name string
 	err := store.db.QueryRow(
 		`SELECT device_name FROM devices
 		 WHERE mac_address = ? OR device_name = ? OR CAST(id AS TEXT) = ?
 		 LIMIT 1`,
+		deviceID,
+		deviceID,
 		deviceID,
 	).Scan(&name)
 	if err != nil {
@@ -1141,12 +1190,32 @@ func (store *Store) DeleteDevice(deviceIdentifier string) error {
 	return nil
 }
 
-// EnsureDevice inserts or resolves the fleet row for an Android device id (mac_address).
-func (store *Store) EnsureDevice(deviceIdentifier string) error {
-	if strings.TrimSpace(deviceIdentifier) == "" {
+// validDeviceName returns the trimmed phone name, or "" when it is missing,
+// just the raw device id, or unreasonably long.
+func validDeviceName(deviceName string, deviceIdentifier string) string {
+	name := strings.TrimSpace(deviceName)
+	if name == "" || name == strings.TrimSpace(deviceIdentifier) {
+		return ""
+	}
+	if runes := []rune(name); len(runes) > 80 {
+		name = string(runes[:80])
+	}
+	return name
+}
+
+// EnsureDevice inserts or resolves the fleet row for an Android device id
+// (mac_address). A human-readable phone name renames the row; an empty name
+// never downgrades an existing name back to the raw id.
+func (store *Store) EnsureDevice(deviceIdentifier string, deviceName string) error {
+	deviceIdentifier = strings.TrimSpace(deviceIdentifier)
+	if deviceIdentifier == "" {
 		return fmt.Errorf("device id is required")
 	}
-	_, err := store.resolveDeviceRowID(strings.TrimSpace(deviceIdentifier))
+	if name := validDeviceName(deviceName, deviceIdentifier); name != "" {
+		_, err := store.UpsertDevice(models.Device{DeviceName: name, MACAddress: deviceIdentifier})
+		return err
+	}
+	_, err := store.resolveDeviceRowID(deviceIdentifier)
 	return err
 }
 
