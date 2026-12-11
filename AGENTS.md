@@ -43,13 +43,6 @@ This project is indexed by GitNexus as **dogan** (1707 symbols, 3377 relationshi
 
 <!-- gitnexus:end -->
 
-<!-- lean-ctx -->
-## lean-ctx
-
-lean-ctx is active — the MCP tools replace native equivalents.
-Full rules: LEAN-CTX.md (open on demand — do not auto-load).
-<!-- /lean-ctx -->
-
 ## Pull requests
 
 - **After each PR is created (and ready), merge it on GitHub.** Do not leave

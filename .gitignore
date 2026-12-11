@@ -9,7 +9,6 @@
 # (paths appended by commit-push-to-github)
 
 # Auto-managed: files larger than 5 MB
-.codegraph/codegraph.db
 .gitnexus/lbug
 dogan-android/ai-models/yolo26m_ncnn_model/model.ncnn.bin
 dogan-android/ai-models/yolo26n_ncnn_model/model.ncnn.bin
